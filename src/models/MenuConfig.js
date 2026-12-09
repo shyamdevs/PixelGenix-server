@@ -1,0 +1,227 @@
+import mongoose from "mongoose";
+const mediaSchema = new mongoose.Schema({
+  kind: { type: String, enum: ["image", "video", "audio"], default: "image" },
+  source: { type: String, enum: ["upload", "url"], default: "url" },
+  url: { type: String, default: "", maxlength: 2000 },
+}, { _id: false });
+const fieldSchema = new mongoose.Schema({
+  id: String, key: String, label: String, type: { type: String, enum: ["text", "textarea", "number", "email", "url", "select", "checkbox", "media"], default: "text" },
+  placeholder: String, helpText: String, required: Boolean, options: [String], value: mongoose.Schema.Types.Mixed,
+}, { _id: false });
+const cardSchema = new mongoose.Schema({
+  id: String, title: String, shortInfo: String, description: String, liveUrl: String,
+  media: { type: mediaSchema, default: () => ({}) }, values: mongoose.Schema.Types.Mixed,
+}, { _id: false });
+const sectionSchema = new mongoose.Schema({
+  id: String, name: String, type: { type: String, enum: ["hero", "cards", "content", "custom"], default: "custom" }, enabled: { type: Boolean, default: true },
+  columnsDesktop: { type: Number, min: 1, max: 4, default: 3 }, columnsTablet: { type: Number, min: 1, max: 3, default: 2 }, columnsMobile: { type: Number, min: 1, max: 2, default: 1 },
+  mediaWidth: { type: String, default: "100%" }, mediaHeight: { type: String, default: "auto" }, objectFit: { type: String, enum: ["cover", "contain", "fill"], default: "cover" },
+  fields: { type: [fieldSchema], default: [] }, cardFields: { type: [fieldSchema], default: [] }, cards: { type: [cardSchema], default: [] },
+}, { _id: false });
+const partnerSchema = new mongoose.Schema({
+  id: String,
+  name: { type: String, default: "", maxlength: 100 },
+  logo: { type: mediaSchema, default: () => ({ kind: "image", source: "url", url: "" }) },
+  order: { type: Number, min: 1, default: 1 },
+}, { _id: false });
+const googleReviewSchema = new mongoose.Schema({
+  id: String,
+  author: { type: String, required: true, maxlength: 120 },
+  reviewText: { type: String, required: true, maxlength: 3000 },
+  rating: { type: Number, min: 1, max: 5, default: 5 },
+  date: { type: String, default: "", maxlength: 60 },
+  serviceCategory: { type: String, enum: ["digital-marketing", "seo", "social-media", "ppc", "local-seo", "web-development", "training", "other"], default: "digital-marketing" },
+  showOnWebsite: { type: Boolean, default: true },
+  sourceUrl: { type: String, default: "", maxlength: 1000 },
+}, { _id: false });
+const projectMetricSchema = new mongoose.Schema({
+  value: { type: String, default: "", maxlength: 40 },
+  label: { type: String, default: "", maxlength: 80 },
+}, { _id: false });
+const projectSchema = new mongoose.Schema({
+  id: String,
+  title: { type: String, required: true, maxlength: 140 },
+  client: { type: String, default: "", maxlength: 120 },
+  category: { type: String, default: "Other", maxlength: 80 },
+  tags: { type: [String], default: [] },
+  summary: { type: String, default: "", maxlength: 500 },
+  description: { type: String, default: "", maxlength: 3000 },
+  liveUrl: { type: String, default: "", maxlength: 1000 },
+  metrics: { type: [projectMetricSchema], default: [] },
+  media: { type: [mediaSchema], default: [] },
+  featured: { type: Boolean, default: false },
+}, { _id: false });
+const galleryItemSchema = new mongoose.Schema({
+  id: String,
+  title: { type: String, default: "", maxlength: 140 },
+  description: { type: String, default: "", maxlength: 1500 },
+  category: { type: String, enum: ["awards", "trainee-interns", "events", "our-office", "projects"], default: "events" },
+  image: { type: mediaSchema, default: () => ({}) },
+}, { _id: false });
+const blogSchema = new mongoose.Schema({
+  id: String,
+  kind: { type: String, enum: ["blog", "faq"], default: "blog" },
+  title: { type: String, default: "", maxlength: 200 },
+  category: { type: String, default: "", maxlength: 60 },
+  author: { type: String, default: "", maxlength: 80 },
+  date: { type: String, default: "", maxlength: 30 },
+  excerpt: { type: String, default: "", maxlength: 400 },
+  content: { type: String, default: "", maxlength: 20000 },
+  cover: { type: mediaSchema, default: () => ({}) },
+  published: { type: Boolean, default: true },
+}, { _id: false });
+const storySchema = new mongoose.Schema({
+  id: String,
+  year: { type: String, default: "", maxlength: 20 },
+  title: { type: String, default: "", maxlength: 100 },
+  text: { type: String, default: "", maxlength: 400 },
+  image: { type: mediaSchema, default: () => ({}) },
+}, { _id: false });
+const teamSchema = new mongoose.Schema({
+  id: String,
+  name: { type: String, default: "", maxlength: 100 },
+  role: { type: String, default: "", maxlength: 100 },
+  bio: { type: String, default: "", maxlength: 300 },
+  photo: { type: mediaSchema, default: () => ({}) },
+}, { _id: false });
+const founderSchema = new mongoose.Schema({
+  id: String,
+  heading: { type: String, default: "", maxlength: 60 },
+  title: { type: String, default: "", maxlength: 120 },
+  cutout: { type: Boolean, default: true },
+  label: { type: String, default: "", maxlength: 60 },
+  name: { type: String, default: "", maxlength: 100 },
+  role: { type: String, default: "", maxlength: 100 },
+  bio: { type: String, default: "", maxlength: 500 },
+  backText: { type: String, default: "", maxlength: 40 },
+  backTextColor: { type: String, default: "", maxlength: 9 },
+  backTextOpacity: { type: Number, default: 95 },
+  overlay: { type: Number, default: 35 },
+  bgImage: { type: mediaSchema, default: () => ({}) },
+  personImage: { type: mediaSchema, default: () => ({}) },
+  buttonLabel: { type: String, default: "", maxlength: 40 },
+  buttonHref: { type: String, default: "", maxlength: 1000 },
+}, { _id: false });
+const founderSettingsSchema = new mongoose.Schema({
+  heading: { type: String, default: "", maxlength: 60 },
+  title: { type: String, default: "", maxlength: 120 },
+  autoplay: { type: Number, default: 6 },
+}, { _id: false });
+const templateMenuSchema = new mongoose.Schema({
+  id: String,
+  label: { type: String, default: "", maxlength: 80 },
+  order: { type: Number, default: 0 },
+}, { _id: false });
+const templateItemSchema = new mongoose.Schema({
+  id: String,
+  menuId: { type: String, default: "", maxlength: 120 },
+  title: { type: String, default: "", maxlength: 140 },
+  description: { type: String, default: "", maxlength: 1500 },
+  liveUrl: { type: String, default: "", maxlength: 1000 },
+  tags: { type: [String], default: [] },
+  features: { type: [String], default: [] },
+  gallery: { type: [mediaSchema], default: [] },
+  image: { type: mediaSchema, default: () => ({}) },
+}, { _id: false });
+const templatePlanSchema = new mongoose.Schema({
+  id: String,
+  name: { type: String, default: "", maxlength: 60 },
+  badge: { type: String, default: "", maxlength: 30 },
+  highlight: { type: Boolean, default: false },
+  description: { type: String, default: "", maxlength: 300 },
+  priceLabel: { type: String, default: "", maxlength: 20 },
+  price: { type: String, default: "", maxlength: 30 },
+  period: { type: String, default: "", maxlength: 30 },
+  buttonLabel: { type: String, default: "", maxlength: 40 },
+  buttonUrl: { type: String, default: "", maxlength: 1000 },
+  features: { type: [String], default: [] },
+}, { _id: false });
+const templateSettingsSchema = new mongoose.Schema({
+  heroTitle: { type: String, default: "", maxlength: 120 },
+  heroText: { type: String, default: "", maxlength: 600 },
+  popupTitle: { type: String, default: "", maxlength: 100 },
+  popupIntro: { type: String, default: "", maxlength: 300 },
+  popupBullets: { type: [String], default: [] },
+  popupButton: { type: String, default: "", maxlength: 40 },
+  plansTitle: { type: String, default: "", maxlength: 160 },
+  plansSubtitle: { type: String, default: "", maxlength: 300 },
+  licenseText: { type: String, default: "", maxlength: 160 },
+}, { _id: false });
+const videoMenuSchema = new mongoose.Schema({
+  id: String,
+  label: { type: String, default: "", maxlength: 80 },
+  order: { type: Number, default: 0 },
+  icon: { type: String, default: "", maxlength: 40 },
+  iconImage: { type: mediaSchema, default: () => ({}) },
+}, { _id: false });
+const videoItemSchema = new mongoose.Schema({
+  id: String,
+  menuId: { type: String, default: "", maxlength: 120 },
+  title: { type: String, default: "", maxlength: 140 },
+  description: { type: String, default: "", maxlength: 1500 },
+  tags: { type: [String], default: [] },
+  video: { type: mediaSchema, default: () => ({}) },
+  poster: { type: mediaSchema, default: () => ({}) },
+}, { _id: false });
+const videoSettingsSchema = new mongoose.Schema({
+  heroTitle: { type: String, default: "", maxlength: 120 },
+  heroText: { type: String, default: "", maxlength: 600 },
+  logo: { type: mediaSchema, default: () => ({}) },
+  // sidebar menu click sound (empty url = the built-in soft click)
+  clickSound: { type: mediaSchema, default: () => ({}) },
+  clickSoundEnabled: { type: Boolean, default: true },
+  clickSoundVolume: { type: Number, default: 0.6, min: 0, max: 1 },
+}, { _id: false });
+const legacyCardSchema = new mongoose.Schema({
+  id: String, title: String, shortInfo: String, description: String, liveUrl: String,
+  media: { type: mediaSchema, default: () => ({}) },
+}, { _id: false });
+const pageSchema = new mongoose.Schema({
+  builderVersion: { type: Boolean, default: false },
+  title: String, subtitle: String, description: String, body: String,
+  heroMedia: { type: mediaSchema, default: () => ({}) }, cards: { type: [legacyCardSchema], default: [] },
+  sections: { type: [sectionSchema], default: [] },
+  projects: { type: [projectSchema], default: [] },
+  gallery: { type: [galleryItemSchema], default: [] },
+  blogs: { type: [blogSchema], default: [] },
+  team: { type: [teamSchema], default: [] },
+  founder: { type: founderSchema, default: () => ({}) },
+  founders: { type: [founderSchema], default: [] },
+  founderSettings: { type: founderSettingsSchema, default: () => ({}) },
+  story: { type: [storySchema], default: [] },
+  whatWeDo: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  reviews: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  templateMenus: { type: [templateMenuSchema], default: [] },
+  templates: { type: [templateItemSchema], default: [] },
+  templatePlans: { type: [templatePlanSchema], default: [] },
+  templateSettings: { type: templateSettingsSchema, default: () => ({}) },
+  videoMenus: { type: [videoMenuSchema], default: [] },
+  videos: { type: [videoItemSchema], default: [] },
+  videoSettings: { type: videoSettingsSchema, default: () => ({}) },
+  partnersManaged: { type: Boolean, default: false },
+  partners: { type: [partnerSchema], default: [] },
+  googleReviews: { type: [googleReviewSchema], default: [] },
+  industriesManaged: { type: Boolean, default: false }, packagesManaged: { type: Boolean, default: false },
+  servicesManaged: { type: Boolean, default: false },
+  services: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  industries: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  packages: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  design: { type: mongoose.Schema.Types.Mixed, default: null },
+  importDesign: { type: mongoose.Schema.Types.Mixed, default: null },
+  codeSource: { type: mongoose.Schema.Types.Mixed, default: null },
+  codeContributions: { type: [mongoose.Schema.Types.Mixed], default: [] },
+}, { _id: false });
+const submenuSchema = new mongoose.Schema({
+  id: String, label: { type: String, required: true, maxlength: 80 }, slug: String, href: String,
+  enabled: { type: Boolean, default: true }, order: Number, pageContent: { type: pageSchema, default: () => ({}) },
+}, { _id: false });
+const menuSchema = new mongoose.Schema({
+  id: String, label: { type: String, required: true, maxlength: 80 }, slug: String,
+  type: { type: String, enum: ["link", "dropdown"], default: "dropdown" }, href: String,
+  enabled: { type: Boolean, default: true }, order: Number, pageContent: { type: pageSchema, default: () => ({}) },
+  items: { type: [submenuSchema], default: [] },
+}, { _id: false });
+const configSchema = new mongoose.Schema({
+  key: { type: String, unique: true, default: "primary" }, items: { type: [menuSchema], default: [] },
+}, { collection: "menu_configs", timestamps: true, versionKey: false });
+export default mongoose.models.MenuConfig || mongoose.model("MenuConfig", configSchema);

@@ -1,0 +1,20 @@
+# dependencies
+node_modules/
+
+# secrets: sirf .env.example commit hoga
+.env
+.env.*
+!.env.example
+
+# admin se upload hui files (user content, repo me nahi)
+uploads/
+
+# logs
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

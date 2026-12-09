@@ -1,0 +1,334 @@
+import { Router } from "express";
+import { randomUUID } from "node:crypto";
+import { readMenu, writeMenu } from "../store.js";
+import { requireAdmin } from "../auth.js";
+import { cleanDesign, cleanImport, cleanCodeSource } from "../design/index.js";
+import { syncCodePages } from "../code-pages/sync.js";
+const router = Router();
+router.use(requireAdmin);
+const GALLERY_CATEGORIES = ["awards", "trainee-interns", "events", "our-office", "projects"];
+const types = ["text", "textarea", "number", "email", "url", "select", "checkbox", "media"];
+const slugify = value => String(value || "page").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 100) || "page";
+function safeUrl(value) {
+  const text = String(value || "").trim();
+  return /^https?:\/\//i.test(text) || text.startsWith("/uploads/") ? text : "";
+}
+const safeLink = value => {
+  const text = String(value || "").trim();
+  return /^https?:\/\//i.test(text) || (text.startsWith("/") && !text.startsWith("//")) ? text : "";
+};
+const cleanList = (value, max, len) => (Array.isArray(value) ? value : []).map(entry => String(entry || "").trim().slice(0, len)).filter(Boolean).slice(0, max);
+const cleanMedia = value => ({
+  kind: value?.kind === "video" ? "video" : value?.kind === "audio" ? "audio" : "image",
+  source: value?.source === "upload" ? "upload" : "url", url: safeUrl(value?.url).slice(0, 2000),
+});
+/** One founder of the About page "Founder" slider. */
+function cleanFounder(raw) {
+  const f = raw && typeof raw === "object" ? raw : {};
+  const num = (n, min, max, def) => { const v = Number(n); return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : def; };
+  const href = String(f.buttonHref || "").trim();
+  return {
+    id: String(f.id || randomUUID()).slice(0, 120),
+    heading: String(f.heading || "").trim().slice(0, 60),
+    title: String(f.title || "").trim().slice(0, 120),
+    cutout: f.cutout !== false,
+    label: String(f.label || "").trim().slice(0, 60),
+    name: String(f.name || "").trim().slice(0, 100),
+    role: String(f.role || "").trim().slice(0, 100),
+    bio: String(f.bio || "").trim().slice(0, 500),
+    backText: String(f.backText || "").trim().slice(0, 40),
+    backTextColor: /^#[0-9a-f]{6}$/i.test(String(f.backTextColor || "").trim()) ? String(f.backTextColor).trim() : "",
+    backTextOpacity: num(f.backTextOpacity, 10, 100, 95),
+    overlay: num(f.overlay, 0, 90, 35),
+    bgImage: { ...cleanMedia(f.bgImage), kind: "image" },
+    personImage: { ...cleanMedia(f.personImage), kind: "image" },
+    buttonLabel: String(f.buttonLabel || "").trim().slice(0, 40),
+    buttonHref: /^(https?:\/\/|mailto:|tel:)/i.test(href) || (href.startsWith("/") && !href.startsWith("//")) || href.startsWith("#") ? href.slice(0, 1000) : "",
+  };
+}
+const dimension = value => /^(auto|\d{1,4}(px|%|vh|vw|rem))$/.test(String(value || "")) ? value : "auto";
+function cleanField(field = {}) {
+  field = field && typeof field === "object" ? field : {};
+  const type = types.includes(field.type) ? field.type : "text";
+  let value = field.value ?? (type === "checkbox" ? false : "");
+  if (type === "media") value = cleanMedia(value);
+  else if (type === "checkbox") value = Boolean(value);
+  else if (type === "url") value = safeLink(value).slice(0, 1000);
+  else value = String(value).slice(0, 5000);
+  return {
+    id: String(field.id || randomUUID()), key: String(field.key || "field").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 60),
+    label: String(field.label || "Field").slice(0, 100), type,
+    placeholder: String(field.placeholder || "").slice(0, 180), helpText: String(field.helpText || "").slice(0, 300),
+    required: Boolean(field.required), options: (Array.isArray(field.options) ? field.options : []).slice(0, 30).map(value => String(value).slice(0, 100)), value,
+  };
+}
+function cleanValues(values = {}, definitions = []) {
+  values = values && typeof values === "object" ? values : {};
+  return Object.fromEntries(definitions.map(field => [field.key, field.type === "media"
+    ? cleanMedia(values[field.key]) : field.type === "checkbox" ? Boolean(values[field.key])
+      : field.type === "url" ? safeLink(values[field.key]).slice(0, 1000)
+        : String(values[field.key] ?? "").slice(0, 5000)]));
+}
+function cleanSection(section = {}) {
+  section = section && typeof section === "object" ? section : {};
+  const fields = (Array.isArray(section.fields) ? section.fields : []).slice(0, 60).map(cleanField);
+  const cardFields = (Array.isArray(section.cardFields) ? section.cardFields : []).slice(0, 30).map(cleanField);
+  const cards = (Array.isArray(section.cards) ? section.cards : []).slice(0, 60).map(card => ({
+    id: String(card.id || randomUUID()), values: cleanValues(card.values, cardFields),
+  }));
+  return {
+    id: String(section.id || randomUUID()), name: String(section.name || "Untitled section").slice(0, 100),
+    type: ["hero", "cards", "content", "custom"].includes(section.type) ? section.type : "custom",
+    enabled: section.enabled !== false, columnsDesktop: Math.min(4, Math.max(1, Number(section.columnsDesktop) || 3)),
+    columnsTablet: Math.min(3, Math.max(1, Number(section.columnsTablet) || 2)),
+    columnsMobile: Math.min(2, Math.max(1, Number(section.columnsMobile) || 1)),
+    mediaWidth: dimension(section.mediaWidth || "100%"), mediaHeight: dimension(section.mediaHeight || "auto"),
+    objectFit: ["cover", "contain", "fill"].includes(section.objectFit) ? section.objectFit : "cover",
+    fields, cardFields, cards,
+  };
+}
+function cleanPage(value = {}) {
+  value = value && typeof value === "object" ? value : {};
+  return {
+    builderVersion: true, title: String(value.title || "").slice(0, 160), subtitle: String(value.subtitle || "").slice(0, 300),
+    description: String(value.description || "").slice(0, 2000), body: String(value.body || "").slice(0, 18000),
+    design: cleanDesign(value.design), codeSource: cleanCodeSource(value.codeSource),
+    codeContributions: (Array.isArray(value.codeContributions) ? value.codeContributions : []).slice(0, 30).map(source => ({
+      slug: slugify(source?.slug), file: String(source?.file || "").slice(0, 120), hash: String(source?.hash || "").slice(0, 40),
+      sectionIds: (Array.isArray(source?.sectionIds) ? source.sectionIds : []).slice(0, 60).map(id => String(id).slice(0, 120)),
+      popupIds: (Array.isArray(source?.popupIds) ? source.popupIds : []).slice(0, 30).map(id => String(id).slice(0, 120)),
+    })).filter(source => source.slug && source.hash),
+    importDesign: cleanImport(value.importDesign), heroMedia: cleanMedia(value.heroMedia), sections: (Array.isArray(value.sections) ? value.sections : []).slice(0, 30).map(cleanSection),
+    cards: (Array.isArray(value.cards) ? value.cards : []).slice(0, 40).map(card => ({
+      id: String(card.id || randomUUID()), title: String(card.title || "").slice(0, 140),
+      shortInfo: String(card.shortInfo || "").slice(0, 240), description: String(card.description || "").slice(0, 1800),
+      liveUrl: safeUrl(card.liveUrl).slice(0, 1000), media: cleanMedia(card.media),
+    })),
+    projects: (Array.isArray(value.projects) ? value.projects : []).map(project => ({
+      id: String(project.id || randomUUID()).slice(0, 120),
+      title: String(project.title || "Untitled project").trim().slice(0, 140),
+      client: String(project.client || "").slice(0, 120),
+      category: String(project.category || "Other").slice(0, 80),
+      tags: (Array.isArray(project.tags) ? project.tags : []).slice(0, 10).map(tag => String(tag).trim().slice(0, 50)).filter(Boolean),
+      summary: String(project.summary || "").slice(0, 500),
+      description: String(project.description || "").slice(0, 3000),
+      liveUrl: safeUrl(project.liveUrl).slice(0, 1000),
+      metrics: (Array.isArray(project.metrics) ? project.metrics : []).slice(0, 2).map(metric => ({
+        value: String(metric?.value || "").slice(0, 40), label: String(metric?.label || "").slice(0, 80),
+      })).filter(metric => metric.value || metric.label),
+      media: (Array.isArray(project.media) ? project.media : []).slice(0, 12).map(cleanMedia).filter(media => media.url),
+      featured: Boolean(project.featured),
+    })).filter(project => project.title),
+    gallery: (Array.isArray(value.gallery) ? value.gallery : []).slice(0, 500).map(item => ({
+      id: String(item?.id || randomUUID()).slice(0, 120),
+      title: String(item?.title || "").trim().slice(0, 140),
+      description: String(item?.description || "").trim().slice(0, 1500),
+      category: GALLERY_CATEGORIES.includes(item?.category) ? item.category : "events",
+      image: { ...cleanMedia(item?.image), kind: "image" },
+    })).filter(item => item.title && item.image.url),
+    blogs: (Array.isArray(value.blogs) ? value.blogs : []).slice(0, 300).map(item => ({
+      id: String(item?.id || randomUUID()).slice(0, 120),
+      kind: item?.kind === "faq" ? "faq" : "blog",
+      title: String(item?.title || "").trim().slice(0, 200),
+      category: String(item?.category || "").trim().slice(0, 60),
+      author: String(item?.author || "").trim().slice(0, 80),
+      date: String(item?.date || "").trim().slice(0, 30),
+      excerpt: String(item?.excerpt || "").trim().slice(0, 400),
+      content: String(item?.content || "").replace(/\r\n/g, "\n").trim().slice(0, 20000),
+      cover: { ...cleanMedia(item?.cover), kind: "image" },
+      published: item?.published !== false,
+    })).filter(item => item.title && item.content),
+    story: (Array.isArray(value.story) ? value.story : []).slice(0, 30).map(entry => ({
+      id: String(entry?.id || randomUUID()).slice(0, 120),
+      year: String(entry?.year || "").trim().slice(0, 20),
+      title: String(entry?.title || "").trim().slice(0, 100),
+      text: String(entry?.text || "").trim().slice(0, 400),
+      image: { ...cleanMedia(entry?.image), kind: "image" },
+    })).filter(entry => entry.title || entry.year),
+    whatWeDo: (Array.isArray(value.whatWeDo) ? value.whatWeDo : []).slice(0, 24).map(item => ({
+      id: String(item?.id || randomUUID()).slice(0, 120),
+      title: String(item?.title || "").trim().slice(0, 100),
+      text: String(item?.text || "").trim().slice(0, 400),
+      tags: cleanList(Array.isArray(item?.tags) ? item.tags : String(item?.tags || "").split(","), 8, 30),
+      image: cleanMedia(item?.image),
+      buttonLabel: String(item?.buttonLabel || "").trim().slice(0, 40),
+      buttonHref: (() => { const text = String(item?.buttonHref || "").trim(); return /^(https?:\/\/|mailto:|tel:)/i.test(text) || (text.startsWith("/") && !text.startsWith("//")) || text.startsWith("#") ? text.slice(0, 1000) : ""; })(),
+    })).filter(item => item.title),
+    reviews: (Array.isArray(value.reviews) ? value.reviews : []).slice(0, 60).map(item => ({
+      id: String(item?.id || randomUUID()).slice(0, 120),
+      company: String(item?.company || "").trim().slice(0, 80),
+      logo: { ...cleanMedia(item?.logo), kind: "image" },
+      quote: String(item?.quote || "").replace(/\r\n/g, "\n").trim().slice(0, 600),
+      name: String(item?.name || "").trim().slice(0, 80),
+      role: String(item?.role || "").trim().slice(0, 100),
+      color: /^#[0-9a-f]{6}$/i.test(String(item?.color || "").trim()) ? String(item.color).trim() : "",
+      buttonLabel: String(item?.buttonLabel || "").trim().slice(0, 40),
+      buttonHref: (() => { const text = String(item?.buttonHref || "").trim(); return /^(https?:\/\/|mailto:|tel:)/i.test(text) || (text.startsWith("/") && !text.startsWith("//")) || text.startsWith("#") ? text.slice(0, 1000) : ""; })(),
+    })).filter(item => item.quote && (item.name || item.company)),
+    founder: cleanFounder(value.founder), // the older single founder; the Founders tab replaces it
+    founders: (Array.isArray(value.founders) ? value.founders : []).slice(0, 12).map(cleanFounder).filter(item => item.name),
+    founderSettings: (() => {
+      const f = value.founderSettings && typeof value.founderSettings === "object" ? value.founderSettings : {};
+      const seconds = Number(f.autoplay);
+      return {
+        heading: String(f.heading || "").trim().slice(0, 60),
+        title: String(f.title || "").trim().slice(0, 120),
+        autoplay: Number.isFinite(seconds) ? Math.min(30, Math.max(0, seconds)) : 6,
+      };
+    })(),
+    // "What is it about?" options of the Contact Us page form.
+    contactTopics: (Array.isArray(value.contactTopics) ? value.contactTopics : []).slice(0, 30).map(item => ({
+      id: String(item?.id || randomUUID()).slice(0, 120),
+      label: String(item?.label || "").trim().slice(0, 80),
+    })).filter(item => item.label),
+    team: (Array.isArray(value.team) ? value.team : []).slice(0, 60).map(member => ({
+      id: String(member?.id || randomUUID()).slice(0, 120),
+      name: String(member?.name || "").trim().slice(0, 100),
+      role: String(member?.role || "").trim().slice(0, 100),
+      bio: String(member?.bio || "").trim().slice(0, 300),
+      photo: { ...cleanMedia(member?.photo), kind: "image" },
+    })).filter(member => member.name),
+    templateMenus: (Array.isArray(value.templateMenus) ? value.templateMenus : []).slice(0, 60).map((item, index) => ({
+      id: String(item?.id || randomUUID()).slice(0, 120),
+      label: String(item?.label || "").trim().slice(0, 80),
+      order: index + 1,
+    })).filter(item => item.label),
+    templates: (Array.isArray(value.templates) ? value.templates : []).slice(0, 1000).map(item => ({
+      id: String(item?.id || randomUUID()).slice(0, 120),
+      menuId: String(item?.menuId || "").slice(0, 120),
+      title: String(item?.title || "").trim().slice(0, 140),
+      description: String(item?.description || "").trim().slice(0, 1500),
+      liveUrl: safeLink(item?.liveUrl).slice(0, 1000),
+      tags: cleanList(item?.tags, 8, 30),
+      features: cleanList(item?.features, 8, 60),
+      gallery: (Array.isArray(item?.gallery) ? item.gallery : []).slice(0, 6).map(media => ({ ...cleanMedia(media), kind: "image" })).filter(media => media.url),
+      image: { ...cleanMedia(item?.image), kind: "image" },
+    })).filter(item => item.title && item.menuId),
+    templatePlans: (Array.isArray(value.templatePlans) ? value.templatePlans : []).slice(0, 4).map(plan => ({
+      id: String(plan?.id || randomUUID()).slice(0, 120),
+      name: String(plan?.name || "").trim().slice(0, 60),
+      badge: String(plan?.badge || "").trim().slice(0, 30),
+      highlight: Boolean(plan?.highlight),
+      description: String(plan?.description || "").trim().slice(0, 300),
+      priceLabel: String(plan?.priceLabel || "").trim().slice(0, 20),
+      price: String(plan?.price || "").trim().slice(0, 30),
+      period: String(plan?.period || "").trim().slice(0, 30),
+      buttonLabel: String(plan?.buttonLabel || "").trim().slice(0, 40),
+      buttonUrl: safeLink(plan?.buttonUrl).slice(0, 1000),
+      features: cleanList(plan?.features, 14, 120),
+    })).filter(plan => plan.name),
+    templateSettings: {
+      heroTitle: String(value.templateSettings?.heroTitle || "").trim().slice(0, 120),
+      heroText: String(value.templateSettings?.heroText || "").trim().slice(0, 600),
+      popupTitle: String(value.templateSettings?.popupTitle || "").trim().slice(0, 100),
+      popupIntro: String(value.templateSettings?.popupIntro || "").trim().slice(0, 300),
+      popupBullets: cleanList(value.templateSettings?.popupBullets, 6, 120),
+      popupButton: String(value.templateSettings?.popupButton || "").trim().slice(0, 40),
+      plansTitle: String(value.templateSettings?.plansTitle || "").trim().slice(0, 160),
+      plansSubtitle: String(value.templateSettings?.plansSubtitle || "").trim().slice(0, 300),
+      licenseText: String(value.templateSettings?.licenseText || "").trim().slice(0, 160),
+    },
+    // Videos page: glass-sidebar menus, the videos inside them, and the page heading.
+    videoMenus: (Array.isArray(value.videoMenus) ? value.videoMenus : []).slice(0, 60).map((item, index) => ({
+      id: String(item?.id || randomUUID()).slice(0, 120),
+      label: String(item?.label || "").trim().slice(0, 80),
+      order: index + 1,
+      icon: String(item?.icon || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 40),
+      iconImage: { ...cleanMedia(item?.iconImage), kind: "image" },
+    })).filter(item => item.label),
+    videos: (Array.isArray(value.videos) ? value.videos : []).slice(0, 1000).map(item => ({
+      id: String(item?.id || randomUUID()).slice(0, 120),
+      menuId: String(item?.menuId || "").slice(0, 120),
+      title: String(item?.title || "").trim().slice(0, 140),
+      description: String(item?.description || "").trim().slice(0, 1500),
+      tags: cleanList(item?.tags, 8, 30),
+      video: { ...cleanMedia(item?.video), kind: "video" },
+      poster: { ...cleanMedia(item?.poster), kind: "image" },
+    })).filter(item => item.title && item.menuId && item.video.url),
+    videoSettings: {
+      heroTitle: String(value.videoSettings?.heroTitle || "").trim().slice(0, 120),
+      heroText: String(value.videoSettings?.heroText || "").trim().slice(0, 600),
+      logo: { ...cleanMedia(value.videoSettings?.logo), kind: "image" },
+      clickSound: { ...cleanMedia(value.videoSettings?.clickSound), kind: "audio" },
+      clickSoundEnabled: value.videoSettings?.clickSoundEnabled !== false,
+      clickSoundVolume: Math.min(1, Math.max(0, Number.isFinite(Number(value.videoSettings?.clickSoundVolume)) ? Number(value.videoSettings.clickSoundVolume) : 0.6)),
+    },
+    partnersManaged: Boolean(value.partnersManaged),
+    partners: (Array.isArray(value.partners) ? value.partners : []).map((item, index) => ({
+      id: String(item.id || randomUUID()).slice(0, 120),
+      name: String(item.name || "").trim().slice(0, 100),
+      logo: { ...cleanMedia(item.logo), kind: "image" },
+      order: Math.max(1, Number(item.order) || index + 1),
+    })).filter(item => item.name && item.logo.url),
+    googleReviews: (Array.isArray(value.googleReviews) ? value.googleReviews : []).slice(0, 8).map(item => ({
+      id: String(item.id || randomUUID()).slice(0, 120),
+      author: String(item.author || "").trim().slice(0, 120),
+      reviewText: String(item.reviewText || "").trim().slice(0, 3000),
+      rating: Math.max(1, Math.min(5, Number(item.rating) || 5)),
+      date: String(item.date || "").slice(0, 60),
+      serviceCategory: ["digital-marketing", "seo", "social-media", "ppc", "local-seo", "web-development", "training", "other"].includes(item.serviceCategory) ? item.serviceCategory : "digital-marketing",
+      showOnWebsite: item.showOnWebsite !== false,
+      sourceUrl: safeUrl(item.sourceUrl).slice(0, 1000),
+    })).filter(item => item.author && item.reviewText),
+    industriesManaged: Boolean(value.industriesManaged),
+    packagesManaged: Boolean(value.packagesManaged),
+    servicesManaged: Boolean(value.servicesManaged),
+    services: (Array.isArray(value.services) ? value.services : []).slice(0, 60).map((item, index) => ({
+      id: String(item.id || randomUUID()).slice(0, 120),
+      title: String(item.title || "").trim().slice(0, 140),
+      tag: String(item.tag || "").slice(0, 80),
+      description: String(item.description || "").slice(0, 600),
+      icon: String(item.icon || "Sparkles").replace(/[^a-zA-Z0-9]/g, "").slice(0, 40),
+      tone: ["amber", "rose", "violet", "blue", "indigo", "cyan", "red", "emerald"].includes(item.tone) ? item.tone : "cyan",
+      href: (() => { const text = String(item.href || "").trim(); return text.startsWith("#") || text.startsWith("/") ? text.slice(0, 300) : safeLink(text).slice(0, 1000); })(),
+      media: cleanMedia(item.media),
+      showOnWebsite: item.showOnWebsite !== false,
+      order: Math.max(1, Number(item.order) || index + 1),
+    })).filter(item => item.title),
+    industries: (Array.isArray(value.industries) ? value.industries : []).slice(0, 300).map(item => ({
+      id: String(item.id || randomUUID()), name: String(item.name || "").trim().slice(0, 100),
+      icon: String(item.icon || "Activity").replace(/[^a-zA-Z]/g, "").slice(0, 40),
+      showOnWebsite: item.showOnWebsite !== false,
+    })).filter(item => item.name),
+    packages: (Array.isArray(value.packages) ? value.packages : []).slice(0, 100).map((item, index) => ({
+      id: String(item.id || randomUUID()), name: String(item.name || "").trim().slice(0, 100),
+      audience: String(item.audience || "").slice(0, 300), price: String(item.price || "").slice(0, 60),
+      note: String(item.note || "").slice(0, 60),
+      features: (Array.isArray(item.features) ? item.features : []).slice(0, 30).map(feature => String(feature).slice(0, 200)),
+      featured: Boolean(item.featured), order: Math.max(1, Number(item.order) || index + 1),
+      buttonLabel: String(item.buttonLabel || "").trim().slice(0, 60),
+      buttonHref: (() => { const text = String(item.buttonHref || "").trim(); return text.startsWith("#") ? text.slice(0, 200) : safeLink(text).slice(0, 1000); })(),
+      popupId: String(item.popupId || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 120),
+    })).filter(item => item.name),
+  };
+}
+function cleanMenu(body) {
+  return body.filter(entry => entry && typeof entry === "object").map((entry, index) => {
+    const slug = slugify(entry.slug || entry.label);
+    const items = (Array.isArray(entry.items) ? entry.items : []).filter(child => child && typeof child === "object").map((child, childIndex) => ({
+      id: String(child.id || randomUUID()), label: String(child.label || "").slice(0, 80),
+      slug: slugify(child.slug || child.label), href: `/services/${slugify(child.slug || child.label)}`,
+      enabled: child.enabled !== false, order: childIndex, pageContent: cleanPage(child.pageContent),
+    })).filter(child => child.label);
+    return { id: String(entry.id || randomUUID()), label: String(entry.label || "").slice(0, 80), slug,
+      type: entry.type === "link" ? "link" : "dropdown", href: `/menu/${slug}`,
+      enabled: entry.enabled !== false, order: index, pageContent: cleanPage(entry.pageContent), items };
+  }).filter(item => item.label);
+}
+router.get("/menu", async (_req, res, next) => {
+  try {
+    await syncCodePages().catch(error => console.error("[code-pages] sync failed:", error.message)); // pages written in code show up here
+    res.json(await readMenu());
+  } catch (error) { next(error); }
+});
+router.put("/menu", async (req, res, next) => {
+  try {
+    if (!Array.isArray(req.body)) return res.status(400).json({ message: "Menu must be an array." });
+    const clean = cleanMenu(req.body);
+    const slugs = clean.flatMap(entry => [entry.slug, ...entry.items.map(child => child.slug)]);
+    if (new Set(slugs).size !== slugs.length) return res.status(400).json({ message: "Menu and submenu URL slugs must be unique." });
+    await writeMenu(clean);
+    res.json({ message: "Menu and custom page sections saved to MongoDB.", menu: clean });
+  } catch (error) { next(error); }
+});
+export default router;

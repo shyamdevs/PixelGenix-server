@@ -1,0 +1,126 @@
+[
+  {
+    "id": "digital-market",
+    "label": "Digital Market",
+    "type": "dropdown",
+    "enabled": true,
+    "order": 0,
+    "items": [
+      {
+        "id": "seo",
+        "label": "SEO",
+        "href": "#seo",
+        "enabled": true,
+        "order": 0
+      },
+      {
+        "id": "smm",
+        "label": "SMM",
+        "href": "#smm",
+        "enabled": true,
+        "order": 1
+      },
+      {
+        "id": "smo",
+        "label": "SMO",
+        "href": "#smo",
+        "enabled": true,
+        "order": 2
+      },
+      {
+        "id": "meta-ads",
+        "label": "Meta Ads",
+        "href": "#meta-ads",
+        "enabled": true,
+        "order": 3
+      }
+    ]
+  },
+  {
+    "id": "website",
+    "label": "Website",
+    "type": "dropdown",
+    "enabled": true,
+    "order": 1,
+    "items": [
+      {
+        "id": "web-design",
+        "label": "Web Design",
+        "href": "#web-design",
+        "enabled": true,
+        "order": 0
+      },
+      {
+        "id": "web-development",
+        "label": "Web Development",
+        "href": "#web-development",
+        "enabled": true,
+        "order": 1
+      }
+    ]
+  },
+  {
+    "id": "app-development",
+    "label": "App Development",
+    "type": "dropdown",
+    "enabled": true,
+    "order": 2,
+    "items": [
+      {
+        "id": "android-apps",
+        "label": "Android Apps",
+        "href": "#android-apps",
+        "enabled": true,
+        "order": 0
+      },
+      {
+        "id": "ios-apps",
+        "label": "iOS Apps",
+        "href": "#ios-apps",
+        "enabled": true,
+        "order": 1
+      }
+    ]
+  },
+  {
+    "id": "software",
+    "label": "Software",
+    "type": "dropdown",
+    "enabled": true,
+    "order": 3,
+    "items": [
+      {
+        "id": "custom-software",
+        "label": "Custom Software",
+        "href": "#custom-software",
+        "enabled": true,
+        "order": 0
+      },
+      {
+        "id": "crm",
+        "label": "CRM Solutions",
+        "href": "#crm",
+        "enabled": true,
+        "order": 1
+      }
+    ]
+  },
+  {
+    "id": "courses",
+    "label": "Courses",
+    "type": "link",
+    "href": "#courses",
+    "enabled": true,
+    "order": 4,
+    "items": []
+  },
+  {
+    "id": "student-form",
+    "label": "Student Form",
+    "type": "link",
+    "href": "#student-form",
+    "enabled": true,
+    "order": 5,
+    "items": []
+  }
+]
