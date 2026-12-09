@@ -1,0 +1,8 @@
+{
+  "functions": {
+    "src/index.js": {
+      "maxDuration": 300,
+      "includeFiles": "{data,src/code-pages/pages}/**"
+    }
+  }
+}

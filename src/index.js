@@ -19,7 +19,15 @@ const uploads = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../u
 app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(",") || "http://localhost:3000" }));
 app.use(express.json({ limit: "140mb" }));
 app.use("/uploads", express.static(uploads, { maxAge: "7d", immutable: true }));
+// Health + root answer without the database (so the link always shows the status message, even while MongoDB connects).
+app.get("/", (_req, res) => res.json({ ok: true, service: "pixelgenix-api" }));
 app.get("/api/health", (_req, res) => res.json({ ok: true, service: "pixelgenix-api" }));
+// Database: connected once per process (on Vercel: once per warm serverless instance), then reused by every request.
+let dbReady;
+const ensureDb = () => (dbReady ||= connectDatabase()
+  .then(() => syncCodePages().catch(error => console.error("[code-pages] sync failed:", error.message)))
+  .catch(error => { dbReady = null; throw error; }));
+app.use(async (_req, _res, next) => { try { await ensureDb(); next(); } catch (error) { next(error); } });
 app.use("/api/auth", authRoutes);
 app.set("trust proxy", 1);
 app.use("/api", publicMessages);
@@ -33,8 +41,10 @@ app.use((err, _req, res, _next) => {
   console.error(err);
   res.status(500).json({ message: "Something went wrong on the server." });
 });
-async function start() {
-  try { await connectDatabase(); await syncCodePages().catch(error => console.error("[code-pages] sync failed:", error.message)); app.listen(PORT, () => console.log(`Pixelgenix API running on ${PORT}`)); }
-  catch (error) { console.error("Unable to start Pixelgenix API:", error.message); process.exit(1); }
+export default app; // Vercel runs the exported Express app (no app.listen there)
+
+if (!process.env.VERCEL) { // local / VPS: start the server like before
+  ensureDb()
+    .then(() => app.listen(PORT, () => console.log(`Pixelgenix API running on ${PORT}`)))
+    .catch(error => { console.error("Unable to start Pixelgenix API:", error.message); process.exit(1); });
 }
-start();
