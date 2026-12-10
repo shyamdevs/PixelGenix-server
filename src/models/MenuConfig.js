@@ -172,6 +172,58 @@ const videoSettingsSchema = new mongoose.Schema({
   clickSoundEnabled: { type: Boolean, default: true },
   clickSoundVolume: { type: Number, default: 0.6, min: 0, max: 1 },
 }, { _id: false });
+const freelancerProjectSchema = new mongoose.Schema({
+  id: String,
+  title: { type: String, default: "", maxlength: 140 },
+  category: { type: String, default: "", maxlength: 80 },
+  description: { type: String, default: "", maxlength: 1200 },
+  image: { type: mediaSchema, default: () => ({}) },
+  liveUrl: { type: String, default: "", maxlength: 1000 },
+  sourceUrl: { type: String, default: "", maxlength: 1000 },
+  tags: { type: [String], default: [] },
+}, { _id: false });
+const freelancerExperienceSchema = new mongoose.Schema({
+  id: String,
+  role: { type: String, default: "", maxlength: 120 },
+  company: { type: String, default: "", maxlength: 120 },
+  period: { type: String, default: "", maxlength: 60 },
+  description: { type: String, default: "", maxlength: 1200 },
+}, { _id: false });
+const freelancerEducationSchema = new mongoose.Schema({
+  id: String,
+  degree: { type: String, default: "", maxlength: 160 },
+  institute: { type: String, default: "", maxlength: 160 },
+  year: { type: String, default: "", maxlength: 40 },
+  details: { type: String, default: "", maxlength: 400 },
+}, { _id: false });
+const freelancerSchema = new mongoose.Schema({
+  id: String,
+  menuId: { type: String, default: "", maxlength: 120 },
+  name: { type: String, default: "", maxlength: 100 },
+  role: { type: String, default: "", maxlength: 100 },
+  photo: { type: mediaSchema, default: () => ({}) },
+  skills: { type: [String], default: [] },
+  intro: { type: String, default: "", maxlength: 240 },
+  about: { type: String, default: "", maxlength: 6000 },
+  location: { type: String, default: "", maxlength: 100 },
+  email: { type: String, default: "", maxlength: 200 },
+  linkedin: { type: String, default: "", maxlength: 1000 },
+  github: { type: String, default: "", maxlength: 1000 },
+  website: { type: String, default: "", maxlength: 1000 },
+  projects: { type: [freelancerProjectSchema], default: [] },
+  experience: { type: [freelancerExperienceSchema], default: [] },
+  education: { type: [freelancerEducationSchema], default: [] },
+}, { _id: false });
+const freelancerSettingsSchema = new mongoose.Schema({
+  heroTitle: { type: String, default: "", maxlength: 120 },
+  heroText: { type: String, default: "", maxlength: 600 },
+  logo: { type: mediaSchema, default: () => ({}) },
+  connectTitle: { type: String, default: "", maxlength: 120 },
+  connectText: { type: String, default: "", maxlength: 400 },
+  clickSound: { type: mediaSchema, default: () => ({}) },
+  clickSoundEnabled: { type: Boolean, default: true },
+  clickSoundVolume: { type: Number, default: 0.6, min: 0, max: 1 },
+}, { _id: false });
 const legacyCardSchema = new mongoose.Schema({
   id: String, title: String, shortInfo: String, description: String, liveUrl: String,
   media: { type: mediaSchema, default: () => ({}) },
@@ -198,6 +250,9 @@ const pageSchema = new mongoose.Schema({
   videoMenus: { type: [videoMenuSchema], default: [] },
   videos: { type: [videoItemSchema], default: [] },
   videoSettings: { type: videoSettingsSchema, default: () => ({}) },
+  freelancerMenus: { type: [videoMenuSchema], default: [] },
+  freelancers: { type: [freelancerSchema], default: [] },
+  freelancerSettings: { type: freelancerSettingsSchema, default: () => ({}) },
   partnersManaged: { type: Boolean, default: false },
   partners: { type: [partnerSchema], default: [] },
   googleReviews: { type: [googleReviewSchema], default: [] },
