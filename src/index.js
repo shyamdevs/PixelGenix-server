@@ -20,7 +20,7 @@ app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(",") || "http://localhos
 app.use(express.json({ limit: "140mb" }));
 app.use("/uploads", express.static(uploads, { maxAge: "7d", immutable: true }));
 // Health + root answer without the database (so the link always shows the status message, even while MongoDB connects).
-app.get("/", (_req, res) => res.json({ status:"ok" }));
+app.get("/", (_req, res) => res.json({ status :"true" }));
 app.get("/api/health", (_req, res) => res.json({ ok: true, service: "pixelgenix-api" }));
 // Database: connected once per process (on Vercel: once per warm serverless instance), then reused by every request.
 let dbReady;

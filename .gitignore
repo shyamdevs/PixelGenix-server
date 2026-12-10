@@ -1,13 +1,19 @@
 # dependencies
 node_modules/
 
-# secrets: sirf .env.example commit hoga
+# secrets: only .env.example is committed
 .env
 .env.*
 !.env.example
 
-# admin se upload hui files (user content, repo me nahi)
+# files uploaded through the admin (when Cloudinary is not used)
 uploads/
+
+# backups written by the migration script
+backup-target-menu-*.json
+
+# vercel
+.vercel
 
 # logs
 *.log

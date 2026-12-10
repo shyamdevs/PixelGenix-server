@@ -42,6 +42,26 @@ async function uploadToCloudinary(c, buffer, type, extension) {
   if (!response.ok || !data.secure_url) throw Object.assign(new Error(data?.error?.message || "Cloudinary upload failed"), { cloudinary: true });
   return data.secure_url;
 }
+// Direct upload (needed on Vercel): the browser sends the file straight to Cloudinary, so it never goes through the server
+// (Vercel functions reject request bodies above ~4.5 MB). This endpoint only returns a short signature.
+const MAX_MB = type => (type.startsWith("video/") ? 100 : type.startsWith("audio/") ? 3 : 12);
+router.post("/sign", (req, res) => {
+  const type = String(req.body?.type || "").toLowerCase();
+  if (!extensions[type]) return res.status(415).json({ message: "Use JPG, PNG, WebP, GIF, MP4, WebM, MP3, WAV or OGG files." });
+  const size = Number(req.body?.size || 0);
+  if (size > MAX_MB(type) * 1024 * 1024) return res.status(413).json({ message: `File size must be below ${MAX_MB(type)} MB.` });
+  const c = cloud();
+  if (!c) return res.json({ mode: "server" }); // no Cloudinary keys: the client falls back to the normal upload below
+  const timestamp = Math.floor(Date.now() / 1000), publicId = randomUUID();
+  const resource = type.startsWith("video/") || type.startsWith("audio/") ? "video" : "image";
+  const toSign = `folder=${c.folder}&public_id=${publicId}&timestamp=${timestamp}${c.secret}`;
+  res.json({
+    mode: "cloudinary",
+    url: `https://api.cloudinary.com/v1_1/${c.name}/${resource}/upload`,
+    fields: { api_key: c.key, timestamp: String(timestamp), folder: c.folder, public_id: publicId, signature: createHash("sha1").update(toSign).digest("hex") },
+    kind: type.startsWith("video/") ? "video" : type.startsWith("audio/") ? "audio" : "image",
+  });
+});
 router.post("/", async (req, res, next) => {
   try {
     const type = String(req.body?.type || "").toLowerCase();
@@ -60,6 +80,7 @@ router.post("/", async (req, res, next) => {
       try { return res.status(201).json({ url: await uploadToCloudinary(c, buffer, type, extension), kind }); }
       catch (error) { if (error.cloudinary) { console.error("[upload] Cloudinary:", error.message); return res.status(502).json({ message: `Cloudinary upload failed: ${error.message}` }); } throw error; }
     }
+    if (process.env.VERCEL) return res.status(503).json({ message: "Uploads on Vercel need Cloudinary. Add CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in the Vercel environment variables and redeploy." });
     await fs.mkdir(uploadDir, { recursive: true });
     const fileName = `${randomUUID()}${extension}`;
     await fs.writeFile(path.join(uploadDir, fileName), buffer, { flag: "wx" });
