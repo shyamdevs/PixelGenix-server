@@ -1,6 +1,7 @@
 import { readMenu, writeMenu } from "../store.js";
 import { cleanDesign } from "../design/index.js";
 import { listPageFiles, loadCodePages, hashOf, slugify } from "./loader.js";
+import { retireSections } from "./retire.js";
 
 let lastSignature = "";
 let lastReport = { pages: [], errors: [] };
@@ -290,6 +291,22 @@ function reconcileContribution(menu, page) {
         };
         return { menu: replace(menu, entry, next), action: repaired.changed ? "repaired-about-section-ids" : "added-new-about-sections", status: "edited" };
       }
+    }
+    // Page file lists `retire: [...]` components: drop only those sections, keep every other visual edit.
+    const retired = retireSections(design.sections, existing.sectionIds, page.def.retire);
+    if (retired.removedIds.length) {
+      const nextRecord = {
+        ...existing, hash: incomingHash,
+        sectionIds: (existing.sectionIds || []).filter(id => !retired.removedIds.includes(id)),
+      };
+      const next = {
+        ...entry,
+        pageContent: {
+          ...currentPage, builderVersion: true, design: { ...design, sections: retired.sections },
+          codeContributions: contributions.map(item => item.slug === page.def.slug ? nextRecord : item),
+        },
+      };
+      return { menu: replace(menu, entry, next), action: "retired-sections-preserving-edits", status: "edited" };
     }
     const cleanedMenu = shouldRemoveLegacy ? removeEntry(menu, page.def.slug) : menu;
     return { menu: cleanedMenu, action: shouldRemoveLegacy ? "removed-legacy-submenu" : "none", status: "code-changed" };

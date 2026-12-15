@@ -10,19 +10,15 @@ export default definePage({
   parent: "digital-market",
   targetLabel: "Paid Advertising (PPC)",
   position: 4,
+  // Sections removed from this page; also deleted from an already-saved (Design Studio edited) page.
+  retire: ["ppc-hero", "ppc-budget-leakage", "ppc-case-studies"],
   build: ({ section, code, popup }) => ({
     sections: [
       section("PPC Campaign Monitor", { paddingY: 0, paddingX: 0, maxWidth: 2400, bg: "navy" }, [
         code({ component: "ppc-ticker" }, { anim: "none" }),
       ]),
-      section("PPC Hero & Attribution Telemetry", { paddingY: 0, paddingX: 0, maxWidth: 2400, bg: "white" }, [
-        code({ component: "ppc-hero" }, { anim: "none" }),
-      ]),
       section("PPC Performance Metrics", { paddingY: 0, paddingX: 0, maxWidth: 2400, bg: "white" }, [
         code({ component: "ppc-metrics" }, { anim: "none" }),
-      ]),
-      section("Paid Campaign Budget Leakage", { paddingY: 0, paddingX: 0, maxWidth: 2400, bg: "white" }, [
-        code({ component: "ppc-budget-leakage" }, { anim: "none" }),
       ]),
       section("Six Core PPC Service Pillars", { paddingY: 0, paddingX: 0, maxWidth: 2400, bg: "white" }, [
         code({ component: "ppc-pillars" }, { anim: "none" }),
@@ -32,9 +28,6 @@ export default definePage({
       ]),
       section("Five-Stage Performance Ad Framework", { paddingY: 0, paddingX: 0, maxWidth: 2400, bg: "white" }, [
         code({ component: "ppc-framework" }, { anim: "none" }),
-      ]),
-      section("PPC Performance Case Studies", { paddingY: 0, paddingX: 0, maxWidth: 2400, bg: "white" }, [
-        code({ component: "ppc-case-studies" }, { anim: "none" }),
       ]),
       section("Interactive ROAS Calculator", { paddingY: 0, paddingX: 0, maxWidth: 2400, bg: "white" }, [
         code({ component: "ppc-roas-calculator" }, { anim: "none" }),
