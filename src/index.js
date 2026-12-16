@@ -13,6 +13,10 @@ import codePageRoutes from "./routes/codePageRoutes.js";
 import { publicMessages, adminMessages } from "./routes/messageRoutes.js";
 import { syncCodePages } from "./code-pages/sync.js";
 
+import learnAuth from "./routes/learnAuth.js";
+import learnRoutes from "./routes/learnRoutes.js";
+import courseAdmin from "./routes/courseAdmin.js";
+
 const app = express();
 const PORT = Number(process.env.PORT || 5000);
 const uploads = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../uploads");
@@ -29,6 +33,9 @@ const ensureDb = () => (dbReady ||= connectDatabase()
   .catch(error => { dbReady = null; throw error; }));
 app.use(async (_req, _res, next) => { try { await ensureDb(); next(); } catch (error) { next(error); } });
 app.use("/api/auth", authRoutes);
+app.use("/api/learn/auth", learnAuth);
+app.use("/api/learn", learnRoutes);
+app.use("/api/admin/courses", courseAdmin);
 app.set("trust proxy", 1);
 app.use("/api", publicMessages);
 app.use("/api", publicRoutes);
