@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { createHash, createHmac } from "node:crypto";
-import { ClassMenu, Course, Video, Purchase } from "../models/learning.js";
+import { ClassMenu, Course, Video, Purchase, Student } from "../models/learning.js";
 import { student, sign, read } from "./learnAuth.js";
 const router = Router();
 const wrap = fn => (req, res, next) => fn(req, res).catch(next);
@@ -15,7 +15,7 @@ router.post("/play/:id", wrap(async (req, res) => {
   const { video } = await find(req.params.id);
   if (!video) return res.status(404).json({ message: "Video not found." });
   const user = read((req.headers.authorization || "").slice(7));
-  if (video.access === "paid" && !(user?.role === "student" && await owned(user.sub, req.params.id)))
+  if (video.access === "paid" && !(user?.role === "student" && await Student.exists({ _id: user.sub, blocked: { $ne: true }, deletedAt: null }) && await owned(user.sub, req.params.id)))
     return res.status(402).json({ message: "Buy this video to watch it." });
   res.json({ ticket: ticket(video) });
 }));
@@ -31,7 +31,7 @@ router.post("/order/:id", student, wrap(async (req, res) => {
     body: JSON.stringify({ amount: Math.round(video.price * 100), currency: "INR" }) });
   const order = await reply.json();
   if (!reply.ok) return res.status(502).json({ message: "Could not start the payment." });
-  await Purchase.create({ student: req.student.sub, video: req.params.id, orderId: order.id, paid: false });
+  await Purchase.create({ student: req.student.sub, video: req.params.id, orderId: order.id, paid: false, amount: video.price });
   res.json({ key, order_id: order.id, amount: order.amount });
 }));
 router.post("/verify", student, wrap(async (req, res) => {
@@ -44,7 +44,9 @@ router.post("/verify", student, wrap(async (req, res) => {
     Object.assign(purchase, { paid: true, expiresAt: new Date(Date.now() + video.accessDays * 864e5) });
     await purchase.save();
   }
-  res.json({ expiresAt: purchase.expiresAt });
+  // the bill, so the site can type it out right after the payment succeeds
+  const { video: bought } = await find(purchase.video);
+  res.json({ expiresAt: purchase.expiresAt, payment: { id: String(purchase._id), orderId: purchase.orderId, date: purchase._id.getTimestamp(), expiresAt: purchase.expiresAt, title: bought?.title || "Video", amount: purchase.amount ?? bought?.price ?? 0 } });
 }));
 // The real Cloudinary URL stays on the server; the browser only gets 1 MB pieces.
 router.get("/stream", wrap(async (req, res) => {

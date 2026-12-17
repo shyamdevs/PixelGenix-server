@@ -51,6 +51,9 @@ adminMessages.get("/", async (req, res, next) => {
   try {
     const filter = {};
     if (CHANNELS.includes(req.query.channel)) filter.channel = req.query.channel;
+    // "User" tab = Talk-to-a-human tickets; they are kept out of "Contact".
+    if (req.query.channel === "user") filter.formName = /^Support ticket /;
+    if (req.query.channel === "contact") filter.formName = { $not: /^Support ticket / };
     if (req.query.unread === "1") filter.read = false;
     const search = text(req.query.q, 80);
     if (search) {

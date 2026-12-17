@@ -14,7 +14,11 @@ import { publicMessages, adminMessages } from "./routes/messageRoutes.js";
 import { syncCodePages } from "./code-pages/sync.js";
 
 import learnAuth from "./routes/learnAuth.js";
+import libraryRoutes from "./routes/libraryRoutes.js";
+import profileRoutes from "./routes/profileRoutes.js";
 import learnRoutes from "./routes/learnRoutes.js";
+import assistant from "./routes/assistant.js";
+import userAdmin from "./routes/userAdmin.js";
 import courseAdmin from "./routes/courseAdmin.js";
 
 const app = express();
@@ -34,6 +38,8 @@ const ensureDb = () => (dbReady ||= connectDatabase()
 app.use(async (_req, _res, next) => { try { await ensureDb(); next(); } catch (error) { next(error); } });
 app.use("/api/auth", authRoutes);
 app.use("/api/learn/auth", learnAuth);
+app.use("/api/learn/profile", profileRoutes);
+app.use("/api/learn", libraryRoutes);
 app.use("/api/learn", learnRoutes);
 app.use("/api/admin/courses", courseAdmin);
 app.set("trust proxy", 1);
@@ -43,6 +49,8 @@ app.use("/api/admin/uploads", uploadRoutes);
 app.use("/api/admin/messages", adminMessages);
 app.use("/api/admin/design-ai", designAiRoutes);
 app.use("/api/admin/code-pages", codePageRoutes);
+app.use("/api/assistant", assistant);
+app.use("/api/admin/users", userAdmin);
 app.use("/api/admin", adminRoutes);
 app.use((err, _req, res, _next) => {
   console.error(err);
