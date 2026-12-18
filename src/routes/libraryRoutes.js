@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
-import { ClassMenu, Course, Video, Purchase } from "../models/learning.js";
+import { ClassMenu, Course, Video, Purchase, TemplateSub, ClassDownload } from "../models/learning.js";
 import { student } from "./learnAuth.js";
 
 const router = Router();
@@ -18,13 +18,19 @@ router.get("/offline/:id", student, wrap(async (req, res) => {
   const sig = createHash("sha1").update(path + process.env.CLOUDINARY_API_SECRET).digest("base64url").slice(0, 8);
   const file = await fetch(`https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME}/video/authenticated/s--${sig}--/${path}`);
   if (!file.ok) return res.status(502).json({ message: "Could not get the video." });
+  ClassDownload.updateOne({ student: req.student.sub, video: req.params.id }, { $inc: { count: 1 }, $set: { last: new Date() } }, { upsert: true }).catch(() => {}); // remembered for the assistant
   const menu = await ClassMenu.findById(video.menuId).catch(() => null);
   const info = { title: video.title, folder: menu?.label || "Other classes", expiresAt: buy ? buy.expiresAt : null };
   res.set({ "Content-Type": `video/${video.format}`, "Cache-Control": "no-store", "X-Video-Info": encodeURIComponent(JSON.stringify(info)), "Access-Control-Expose-Headers": "X-Video-Info" });
   Readable.fromWeb(file.body).on("error", () => res.destroy()).pipe(res);
 }));
 
+// ?type=classes (default) = class bills, ?type=templates = template packs
 router.get("/payments", student, wrap(async (req, res) => {
+  if (req.query.type === "templates") {
+    const plans = await TemplateSub.find({ student: req.student.sub, paid: true }).sort({ _id: -1 }).lean();
+    return res.json(plans.map(p => ({ id: String(p._id), orderId: p.orderId, date: p._id.getTimestamp(), expiresAt: p.expiresAt, title: `${p.planName} template pack`, amount: p.amount || 0, kind: "template" })));
+  }
   const list = await Purchase.find({ student: req.student.sub, paid: true }).sort({ _id: -1 }).lean();
   const videos = await Video.find({ _id: { $in: list.map(p => p.video) } }).select("title price").lean();
   res.json(list.map(p => {

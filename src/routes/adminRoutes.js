@@ -199,6 +199,7 @@ function cleanPage(value = {}) {
       title: String(item?.title || "").trim().slice(0, 140),
       description: String(item?.description || "").trim().slice(0, 1500),
       liveUrl: safeLink(item?.liveUrl).slice(0, 1000),
+      downloadUrl: /^https?:\/\//i.test(String(item?.downloadUrl || "").trim()) ? String(item.downloadUrl).trim().slice(0, 1000) : "",
       tags: cleanList(item?.tags, 8, 30),
       features: cleanList(item?.features, 8, 60),
       gallery: (Array.isArray(item?.gallery) ? item.gallery : []).slice(0, 6).map(media => ({ ...cleanMedia(media), kind: "image" })).filter(media => media.url),
@@ -215,6 +216,9 @@ function cleanPage(value = {}) {
       period: String(plan?.period || "").trim().slice(0, 30),
       buttonLabel: String(plan?.buttonLabel || "").trim().slice(0, 40),
       buttonUrl: safeLink(plan?.buttonUrl).slice(0, 1000),
+      amount: Math.min(1_000_000, Math.max(0, Math.round((Number(plan?.amount) || 0) * 100) / 100)),
+      downloadLimit: Math.min(1000, Math.max(0, Math.round(Number(plan?.downloadLimit) || 0))),
+      durationDays: Math.min(3650, Math.max(1, Math.round(Number(plan?.durationDays) || 30))),
       features: cleanList(plan?.features, 14, 120),
     })).filter(plan => plan.name),
     templateSettings: {
@@ -417,7 +421,7 @@ function cleanMenu(body) {
 router.get("/menu", async (_req, res, next) => {
   try {
     await syncCodePages().catch(error => console.error("[code-pages] sync failed:", error.message)); // pages written in code show up here
-    res.json(await readMenu());
+    res.json(await readMenu({ fresh: true }));
   } catch (error) { next(error); }
 });
 router.put("/menu", async (req, res, next) => {

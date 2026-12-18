@@ -8,9 +8,11 @@ const find = async id => ({ video: await Video.findById(id) });
 const owned = (studentId, video) => Purchase.findOne({ student: studentId, video, paid: true, expiresAt: { $gt: new Date() } });
 const ticket = video => sign({ video: String(video._id), role: "play" }, "30m");
 
-router.get("/courses", wrap(async (_req, res) => res.json(await Course.find().select("-videos").lean())));
-router.get("/class-menus", wrap(async (_req, res) => res.json(await ClassMenu.find().sort({ order: 1, _id: 1 }).lean())));
-router.get("/videos", wrap(async (_req, res) => res.json(await Video.find().select("-publicId -format").lean())));
+// Public catalogue lists: shared by every visitor, so the CDN can keep them for a short while (admin edits show up within ~30s).
+const publicList = (res, data) => { res.set("Cache-Control", "public, max-age=0, s-maxage=30, stale-while-revalidate=300"); res.json(data); };
+router.get("/courses", wrap(async (_req, res) => publicList(res, await Course.find().select("-videos").lean())));
+router.get("/class-menus", wrap(async (_req, res) => publicList(res, await ClassMenu.find().sort({ order: 1, _id: 1 }).lean())));
+router.get("/videos", wrap(async (_req, res) => publicList(res, await Video.find().select("-publicId -format").lean())));
 router.post("/play/:id", wrap(async (req, res) => {
   const { video } = await find(req.params.id);
   if (!video) return res.status(404).json({ message: "Video not found." });

@@ -355,7 +355,7 @@ export async function syncCodePages({ force = false } = {}) {
   const signature = (await listPageFiles()).map(file => `${file.name}:${file.mtime}`).join("|");
   if (!force && signature === lastSignature) return lastReport;
   const { pages, errors } = await loadCodePages();
-  let menu = await readMenu(), dirty = false;
+  let menu = await readMenu({ fresh: true }), dirty = false;
   const report = [];
   for (const page of pages) {
     const result = reconcile(menu, page);
@@ -374,7 +374,7 @@ export async function syncCodePages({ force = false } = {}) {
 export async function resetFromCode(slug) {
   const { pages } = await loadCodePages();
   const page = pages.find(item => item.def.slug === slug);
-  let menu = await readMenu();
+  let menu = await readMenu({ fresh: true });
   if (!page) return null;
 
   if (page.def.target) {

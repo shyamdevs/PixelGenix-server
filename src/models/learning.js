@@ -22,3 +22,16 @@ export const PendingReset = model("PendingReset", pending.clone());
 // Saved AI chats of signed-in users (guests are never stored). Kept until the user deletes it.
 export const ChatHistory = model("ChatHistory", new Schema({ student: { type: String, unique: true },
   messages: [{ _id: false, id: String, role: String, text: String }] }, { timestamps: true }));
+
+// Template plans bought through Razorpay. A plan is "active" while paid and before expiresAt.
+export const TemplateSub = model("TemplateSub", new Schema({ student: String, planId: String, planName: String, amount: Number,
+  orderId: { type: String, unique: true }, paid: Boolean, days: { type: Number, default: 30 }, downloadLimit: { type: Number, default: 0 },
+  startsAt: Date, expiresAt: Date }));
+
+// Templates a student has taken with a plan: they are listed in Profile > Templates, in one folder per template menu (e.g. "Static").
+const own = new Schema({ student: String, templateId: String, title: String, image: String, menuId: String, menuLabel: String, sub: String }, { timestamps: true });
+own.index({ student: 1, templateId: 1 }, { unique: true });
+export const TemplateOwn = model("TemplateOwn", own);
+
+// A class video the student saved for offline watching (written by GET /api/learn/offline/:id). Lets the assistant say which classes they downloaded.
+export const ClassDownload = model("ClassDownload", new Schema({ student: String, video: String, count: { type: Number, default: 0 }, last: Date }).index({ student: 1, video: 1 }, { unique: true }));

@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import compression from "compression";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { connectDatabase } from "./db.js";
@@ -18,13 +19,15 @@ import libraryRoutes from "./routes/libraryRoutes.js";
 import profileRoutes from "./routes/profileRoutes.js";
 import learnRoutes from "./routes/learnRoutes.js";
 import assistant from "./routes/assistant.js";
+import templateRoutes from "./routes/templateRoutes.js";
 import userAdmin from "./routes/userAdmin.js";
 import courseAdmin from "./routes/courseAdmin.js";
 
 const app = express();
 const PORT = Number(process.env.PORT || 5000);
 const uploads = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../uploads");
-app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(",") || "http://localhost:3000" }));
+app.use(compression({ threshold: 1024 })); // gzip/brotli-style compression: the menu / page / course JSON shrinks ~5-10x
+app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(",") || "http://localhost:3000", maxAge: 86400 })); // maxAge: browsers remember the preflight answer for a day
 app.use(express.json({ limit: "140mb" }));
 app.use("/uploads", express.static(uploads, { maxAge: "7d", immutable: true }));
 // Health + root answer without the database (so the link always shows the status message, even while MongoDB connects).
@@ -39,6 +42,7 @@ app.use(async (_req, _res, next) => { try { await ensureDb(); next(); } catch (e
 app.use("/api/auth", authRoutes);
 app.use("/api/learn/auth", learnAuth);
 app.use("/api/learn/profile", profileRoutes);
+app.use("/api/learn/templates", templateRoutes);
 app.use("/api/learn", libraryRoutes);
 app.use("/api/learn", learnRoutes);
 app.use("/api/admin/courses", courseAdmin);

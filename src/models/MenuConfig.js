@@ -118,6 +118,7 @@ const templateItemSchema = new mongoose.Schema({
   title: { type: String, default: "", maxlength: 140 },
   description: { type: String, default: "", maxlength: 1500 },
   liveUrl: { type: String, default: "", maxlength: 1000 },
+  downloadUrl: { type: String, default: "", maxlength: 1000 }, // the source files (zip / Drive / GitHub link). Never sent to the public site: only buyers get it.
   tags: { type: [String], default: [] },
   features: { type: [String], default: [] },
   gallery: { type: [mediaSchema], default: [] },
@@ -134,6 +135,9 @@ const templatePlanSchema = new mongoose.Schema({
   period: { type: String, default: "", maxlength: 30 },
   buttonLabel: { type: String, default: "", maxlength: 40 },
   buttonUrl: { type: String, default: "", maxlength: 1000 },
+  amount: { type: Number, default: 0 },        // price in rupees charged through Razorpay (0 = cannot be bought online)
+  downloadLimit: { type: Number, default: 0 }, // template downloads allowed per plan period (0 = unlimited)
+  durationDays: { type: Number, default: 30 }, // how long a purchase lasts
   features: { type: [String], default: [] },
 }, { _id: false });
 const templateSettingsSchema = new mongoose.Schema({

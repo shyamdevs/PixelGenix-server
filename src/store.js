@@ -1,11 +1,22 @@
 import MenuConfig from "./models/MenuConfig.js";
 
+// The whole menu (every page's content) is one MongoDB document, and every public request reads it.
+// A few seconds of in-memory cache per server instance removes that repeated read; any write clears it at once.
+const MENU_TTL = Number(process.env.MENU_CACHE_MS ?? 5000);
+let cached = null;
+let cachedAt = 0;
+let inflight = null;
+
 /** Return the complete editable navigation stored in MongoDB. */
-export async function readMenu() {
-  const config = await MenuConfig.findOne({ key: "primary" })
+export async function readMenu({ fresh = false } = {}) {
+  if (!fresh && cached && Date.now() - cachedAt < MENU_TTL) return cached;
+  if (!fresh && inflight) return inflight; // concurrent requests share one read
+  inflight = MenuConfig.findOne({ key: "primary" })
     .select({ items: 1, _id: 0 })
-    .lean();
-  return config?.items ?? [];
+    .lean()
+    .then(config => { cached = config?.items ?? []; cachedAt = Date.now(); return cached; })
+    .finally(() => { inflight = null; });
+  return inflight;
 }
 
 /** Replace the navigation document in one MongoDB update. */
@@ -22,5 +33,7 @@ export async function writeMenu(menu) {
     }
   ).lean();
 
-  return config?.items ?? [];
+  cached = config?.items ?? [];
+  cachedAt = Date.now();
+  return cached;
 }

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { Student, Purchase, Video } from "../models/learning.js";
+import { Student, Purchase, Video, TemplateSub } from "../models/learning.js";
 import { requireAdmin } from "../auth.js";
 import { mailReady, sendAccountRecovered } from "../mailer.js";
 
@@ -14,7 +14,12 @@ router.get("/:id", wrap(async (req, res) => {
   if (!user) return res.status(404).json({ message: "User not found." });
   const purchases = await Purchase.find({ student: req.params.id, paid: true }).sort({ _id: -1 }).lean();
   const videos = await Video.find({ _id: { $in: purchases.map(p => p.video) } }).select("title").lean();
-  res.json({ user, purchases: purchases.map(p => ({ ...p, title: videos.find(v => String(v._id) === p.video)?.title || "Removed video", date: p._id.getTimestamp() })) });
+  const packs = await TemplateSub.find({ student: req.params.id, paid: true }).sort({ _id: -1 }).lean();
+  res.json({
+    user,
+    purchases: purchases.map(p => ({ ...p, title: videos.find(v => String(v._id) === p.video)?.title || "Removed video", date: p._id.getTimestamp() })),
+    templatePacks: packs.map(p => ({ _id: p._id, orderId: p.orderId, title: `${p.planName} template pack`, amount: p.amount || 0, date: p._id.getTimestamp(), expiresAt: p.expiresAt, kind: "template" })),
+  });
 }));
 // action: block | unblock | delete | recover
 router.post("/:id/:action", wrap(async (req, res) => {
