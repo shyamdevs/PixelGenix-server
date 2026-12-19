@@ -356,6 +356,20 @@ function cleanPage(value = {}) {
       clickSoundEnabled: value.projectSettings?.clickSoundEnabled !== false,
       clickSoundVolume: Math.min(1, Math.max(0, Number.isFinite(Number(value.projectSettings?.clickSoundVolume)) ? Number(value.projectSettings.clickSoundVolume) : 0.6)),
     },
+    // Web Development page: featured projects of the scroll showcase (admin-editable).
+    featuredProjects: (Array.isArray(value.featuredProjects) ? value.featuredProjects : []).slice(0, 24).map(item => ({
+      id: String(item?.id || randomUUID()).slice(0, 120),
+      title: String(item?.title || "").trim().slice(0, 120),
+      category: String(item?.category || "").trim().slice(0, 80),
+      summary: String(item?.summary || "").replace(/\s+/g, " ").trim().slice(0, 200),
+      liveUrl: safeLink(item?.liveUrl).slice(0, 1000),
+      video: { ...cleanMedia(item?.video), kind: "video" },
+      image: { ...cleanMedia(item?.image), kind: "image" },
+    })).filter(item => item.title && item.image.url),
+    featuredSettings: Object.fromEntries([["enabled", value.featuredSettings?.enabled !== false],
+      ...[["line1", 60], ["line2", 60], ["intro", 240], ["gridLabel", 60], ["ctaText", 30], ["nightText", 400], ["nightNote", 200]]
+        .map(([key, max]) => [key, String(value.featuredSettings?.[key] || "").trim().slice(0, max)]),
+      ["ctaLink", safeLink(value.featuredSettings?.ctaLink).slice(0, 300)]]),
     partnersManaged: Boolean(value.partnersManaged),
     partners: (Array.isArray(value.partners) ? value.partners : []).map((item, index) => ({
       id: String(item.id || randomUUID()).slice(0, 120),

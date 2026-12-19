@@ -243,6 +243,20 @@ const projectItemSchema = new mongoose.Schema({
   media: { type: [mediaSchema], default: [] },
   featured: { type: Boolean, default: false },
 }, { _id: false });
+/* Web Development page: the "featured projects" scroll showcase (sky ribbon -> grid -> night sphere). */
+const featuredProjectSchema = new mongoose.Schema({
+  video: { type: mediaSchema, default: () => ({ kind: "video" }) },
+  id: String, title: { type: String, default: "", maxlength: 120 }, category: { type: String, default: "", maxlength: 80 },
+  summary: { type: String, default: "", maxlength: 200 }, liveUrl: { type: String, default: "", maxlength: 1000 },
+  image: { type: mediaSchema, default: () => ({}) },
+}, { _id: false });
+const featuredSettingsSchema = new mongoose.Schema({
+  enabled: { type: Boolean, default: true },
+  line1: { type: String, default: "", maxlength: 60 }, line2: { type: String, default: "", maxlength: 60 },
+  intro: { type: String, default: "", maxlength: 240 }, gridLabel: { type: String, default: "", maxlength: 60 },
+  ctaText: { type: String, default: "", maxlength: 30 }, ctaLink: { type: String, default: "", maxlength: 300 },
+  nightText: { type: String, default: "", maxlength: 400 }, nightNote: { type: String, default: "", maxlength: 200 },
+}, { _id: false });
 const projectsSettingsSchema = new mongoose.Schema({
   brandName: { type: String, default: "", maxlength: 60 },
   brandTagline: { type: String, default: "", maxlength: 60 },
@@ -289,6 +303,8 @@ const pageSchema = new mongoose.Schema({
   projectMenus: { type: [videoMenuSchema], default: [] },
   projectItems: { type: [projectItemSchema], default: [] },
   projectSettings: { type: projectsSettingsSchema, default: () => ({}) },
+  featuredProjects: { type: [featuredProjectSchema], default: [] },
+  featuredSettings: { type: featuredSettingsSchema, default: () => ({}) },
   partnersManaged: { type: Boolean, default: false },
   partners: { type: [partnerSchema], default: [] },
   googleReviews: { type: [googleReviewSchema], default: [] },
