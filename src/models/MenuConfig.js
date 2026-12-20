@@ -247,7 +247,16 @@ const projectItemSchema = new mongoose.Schema({
 const featuredProjectSchema = new mongoose.Schema({
   video: { type: mediaSchema, default: () => ({ kind: "video" }) },
   id: String, title: { type: String, default: "", maxlength: 120 }, category: { type: String, default: "", maxlength: 80 },
+  // Which website type this featured project belongs to ("" = older projects: the client works it out from the category text).
+  type: { type: String, enum: ["", "static", "dynamic", "ecommerce"], default: "" },
   summary: { type: String, default: "", maxlength: 200 }, liveUrl: { type: String, default: "", maxlength: 1000 },
+  image: { type: mediaSchema, default: () => ({}) },
+}, { _id: false });
+/* Web Development page: "Static / Dynamic / E-commerce" website projects shown after the featured showcase (and on the "See all" pages). */
+const webProjectSchema = new mongoose.Schema({
+  id: String, type: { type: String, enum: ["static", "dynamic", "ecommerce"], default: "static" },
+  title: { type: String, default: "", maxlength: 120 }, summary: { type: String, default: "", maxlength: 300 },
+  liveUrl: { type: String, default: "", maxlength: 1000 }, tags: { type: [String], default: [] },
   image: { type: mediaSchema, default: () => ({}) },
 }, { _id: false });
 const featuredSettingsSchema = new mongoose.Schema({
@@ -305,6 +314,7 @@ const pageSchema = new mongoose.Schema({
   projectSettings: { type: projectsSettingsSchema, default: () => ({}) },
   featuredProjects: { type: [featuredProjectSchema], default: [] },
   featuredSettings: { type: featuredSettingsSchema, default: () => ({}) },
+  webProjects: { type: [webProjectSchema], default: [] },
   partnersManaged: { type: Boolean, default: false },
   partners: { type: [partnerSchema], default: [] },
   googleReviews: { type: [googleReviewSchema], default: [] },

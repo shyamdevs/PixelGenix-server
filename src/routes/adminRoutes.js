@@ -361,6 +361,7 @@ function cleanPage(value = {}) {
       id: String(item?.id || randomUUID()).slice(0, 120),
       title: String(item?.title || "").trim().slice(0, 120),
       category: String(item?.category || "").trim().slice(0, 80),
+      type: ["static", "dynamic", "ecommerce"].includes(item?.type) ? item.type : "",
       summary: String(item?.summary || "").replace(/\s+/g, " ").trim().slice(0, 200),
       liveUrl: safeLink(item?.liveUrl).slice(0, 1000),
       video: { ...cleanMedia(item?.video), kind: "video" },
@@ -370,6 +371,16 @@ function cleanPage(value = {}) {
       ...[["line1", 60], ["line2", 60], ["intro", 240], ["gridLabel", 60], ["ctaText", 30], ["nightText", 400], ["nightNote", 200]]
         .map(([key, max]) => [key, String(value.featuredSettings?.[key] || "").trim().slice(0, max)]),
       ["ctaLink", safeLink(value.featuredSettings?.ctaLink).slice(0, 300)]]),
+    // Web Development page: Static / Dynamic / E-commerce website projects (admin-editable, shown after the featured showcase).
+    webProjects: (Array.isArray(value.webProjects) ? value.webProjects : []).slice(0, 400).map(item => ({
+      id: String(item?.id || randomUUID()).slice(0, 120),
+      type: ["static", "dynamic", "ecommerce"].includes(item?.type) ? item.type : "static",
+      title: String(item?.title || "").trim().slice(0, 120),
+      summary: String(item?.summary || "").replace(/\s+/g, " ").trim().slice(0, 300),
+      liveUrl: safeLink(item?.liveUrl).slice(0, 1000),
+      tags: cleanList(item?.tags, 8, 30),
+      image: { ...cleanMedia(item?.image), kind: "image" },
+    })).filter(item => item.title && item.image.url),
     partnersManaged: Boolean(value.partnersManaged),
     partners: (Array.isArray(value.partners) ? value.partners : []).map((item, index) => ({
       id: String(item.id || randomUUID()).slice(0, 120),
