@@ -296,6 +296,7 @@ const cutProject = new mongoose.Schema({
  category:String, video:mediaSchema, image:mediaSchema,
 }, {_id:false});
 const pageSchema = new mongoose.Schema({
+  cutPair: {type:new mongoose.Schema({before:mediaSchema,after:mediaSchema},{_id:false}),default:undefined},
   cutServices: {type:[automationCard],default:undefined},
   cutPortfolio: {type:[cutProject],default:undefined},
   cutTools: {type:[automationCard],default:undefined},

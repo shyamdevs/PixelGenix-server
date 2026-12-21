@@ -90,6 +90,11 @@ function cleanSection(section = {}) {
 // Missing lists use the initial catalogue. An explicit [] clears the list.
 function cleanAutomation(value) {
   const out = {};
+  if (value.cutPair) {
+    const before = {...cleanMedia(value.cutPair.before),kind:"video"};
+    const after = {...cleanMedia(value.cutPair.after),kind:"video"};
+    if (before.url && after.url && before.url !== after.url) out.cutPair = { before, after };
+  }
   if (typeof value.gdUseArchive === "boolean") out.gdUseArchive = value.gdUseArchive;
   const categories = ["Branding","Social Media","Print Design","Packaging","Digital Creatives"];
   for (const key of ["aiServices", "aiTools", "aiIndustries","gdServices","gdIndustries","gdTools","gdPortfolio","cutServices","cutTools","cutPortfolio","cutIndustries"]) {
