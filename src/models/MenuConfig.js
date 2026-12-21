@@ -287,7 +287,24 @@ const legacyCardSchema = new mongoose.Schema({
 const automationCard = new mongoose.Schema({
   id: String, title: { type: String, maxlength: 100 }, description: { type: String, maxlength: 360 }, image: mediaSchema,
 }, { _id: false });
+const graphicProject = new mongoose.Schema({
+ id:String, title:{type:String,maxlength:100}, description:{type:String,maxlength:360},
+ category:String, link:String, image:mediaSchema,
+}, {_id:false});
+const cutProject = new mongoose.Schema({
+ id:String, title:{type:String,maxlength:100}, description:{type:String,maxlength:360},
+ category:String, video:mediaSchema, image:mediaSchema,
+}, {_id:false});
 const pageSchema = new mongoose.Schema({
+  cutServices: {type:[automationCard],default:undefined},
+  cutPortfolio: {type:[cutProject],default:undefined},
+  cutTools: {type:[automationCard],default:undefined},
+  cutIndustries: {type:[automationCard],default:undefined},
+  gdServices: {type:[automationCard], default:undefined},
+  gdTools: {type:[automationCard], default:undefined},
+  gdIndustries: {type:[automationCard], default:undefined},
+  gdPortfolio: {type:[graphicProject], default:undefined},
+  gdUseArchive: {type:Boolean,default:undefined},
   aiServices: { type: [automationCard], default: undefined },
   aiTools: { type: [automationCard], default: undefined },
   aiIndustries: { type: [automationCard], default: undefined },
