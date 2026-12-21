@@ -87,9 +87,27 @@ function cleanSection(section = {}) {
     fields, cardFields, cards,
   };
 }
+// Missing lists use the initial catalogue. An explicit [] clears the list.
+function cleanAutomation(value) {
+  const out = {};
+  for (const key of ["aiServices", "aiTools", "aiIndustries"]) {
+    if (!Array.isArray(value[key])) continue;
+    const seen = new Set();
+    out[key] = value[key].slice(0,60).map(row => {
+      let id = String(row?.id || "").slice(0,120);
+      if (!/^[a-z0-9_-]+$/i.test(id) || seen.has(id)) id = randomUUID();
+      seen.add(id);
+      return { id, title: String(row?.title || "").trim().slice(0,100),
+        description: String(row?.description || "").trim().slice(0,360),
+        image: { ...cleanMedia(row?.image), kind: "image" } };
+    }).filter(row => row.title);
+  }
+  return out;
+}
 function cleanPage(value = {}) {
   value = value && typeof value === "object" ? value : {};
   return {
+    ...cleanAutomation(value),
     builderVersion: true, title: String(value.title || "").slice(0, 160), subtitle: String(value.subtitle || "").slice(0, 300),
     description: String(value.description || "").slice(0, 2000), body: String(value.body || "").slice(0, 18000),
     design: cleanDesign(value.design), codeSource: cleanCodeSource(value.codeSource),

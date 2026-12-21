@@ -284,7 +284,13 @@ const legacyCardSchema = new mongoose.Schema({
   id: String, title: String, shortInfo: String, description: String, liveUrl: String,
   media: { type: mediaSchema, default: () => ({}) },
 }, { _id: false });
+const automationCard = new mongoose.Schema({
+  id: String, title: { type: String, maxlength: 100 }, description: { type: String, maxlength: 360 }, image: mediaSchema,
+}, { _id: false });
 const pageSchema = new mongoose.Schema({
+  aiServices: { type: [automationCard], default: undefined },
+  aiTools: { type: [automationCard], default: undefined },
+  aiIndustries: { type: [automationCard], default: undefined },
   builderVersion: { type: Boolean, default: false },
   title: String, subtitle: String, description: String, body: String,
   heroMedia: { type: mediaSchema, default: () => ({}) }, cards: { type: [legacyCardSchema], default: [] },
