@@ -90,6 +90,81 @@ function cleanSection(section = {}) {
 // Missing lists use the initial catalogue. An explicit [] clears the list.
 function cleanAutomation(value) {
   const out = {};
+  if(value.swInitialized===true) out.swInitialized=true;
+  if(value.swStudioReady===true) out.swStudioReady=true;
+  for(const key of ["swServices","swSolutions","swTools","swIndustries","swProjects"]){
+    if(!Array.isArray(value[key]))continue;
+    const seen=new Set();
+    out[key]=value[key].slice(0,60).map(row=>{
+      const str=(k,n)=>String(row?.[k]||"").trim().slice(0,n);
+      let id=str("id",120);
+      if(!/^[a-z0-9_-]+$/i.test(id)||seen.has(id))id=randomUUID();
+      seen.add(id);
+      const image={...cleanMedia(row?.image),kind:"image"};
+      const r={id,title:str("title",100),description:str("description",600),image};
+      r.icon=str("icon",32);
+      if(key==="swSolutions")r.steps=str("steps",320);
+      if(key==="swProjects"||key==="swTools")r.category=str("category",75);
+      if(key==="swProjects"){
+r.features=str("features",600);r.tech=str("tech",260);r.result=str("result",420);
+      }
+      return r;
+    }).filter(r=>r.title&&(key==="swTools"?r.category&&(r.image.url||/^lang-(python|java|javascript|csharp|cplusplus|php|reactjs|nextjs|html|css|nodejs|expressjs|django|laravel|mongodb|mysql|postgresql|kotlin|swift|flutter|git|github|docker|vscode)$/.test(r.id)):r.description)&&(key!=="swProjects"||(r.category&&r.features&&r.tech&&(r.image.url||["pg-motion","pg-studio"].includes(r.id)))));
+  }
+  if(value.dsInitialized===true) out.dsInitialized=true;
+  for(const key of ["dsServices","dsTools","dsIndustries","dsCases"]){
+    if(!Array.isArray(value[key]))continue;
+    const seen=new Set();
+    out[key]=value[key].slice(0,60).map(row=>{
+      const str=(k,n)=>String(row?.[k]||"").trim().slice(0,n);
+      let id=str("id",120);
+      if(!/^[a-z0-9_-]+$/i.test(id)||seen.has(id))id=randomUUID();
+      seen.add(id);
+      const image={...cleanMedia(row?.image),kind:"image"};
+      const r={id,title:str("title",100),description:str("description",600),image};
+      if(key==="dsServices")r.chart=["Trend","Dashboard","Forecast","Distribution","Clusters","Pipeline"].includes(row?.chart)?row.chart:"Trend";
+      if(key==="dsIndustries")r.heading=str("heading",140);
+      if(key==="dsCases"||key==="dsTools")r.category=str("category",75);
+      if(key==="dsCases"){
+        r.solution=str("solution",1200);r.tech=str("tech",260);
+        if(image.url)r.result=str("result",420);
+        else if(["0","1","2"].includes(row?.example))r.example=row.example;
+      }
+      return r;
+    }).filter(r=>r.title&&(key==="dsTools"?r.category&&(r.image.url||/^tool-(python|r|pandas|numpy|mysql|postgresql|mongodb|powerbi|tableau|scikitlearn|tensorflow|apachespark|aws|googlecloud|azure)$/.test(r.id)):r.description)&&(key!=="dsCases"||(r.category&&r.solution&&r.tech&&(r.image.url||r.example!=null))));
+  }
+  if(Array.isArray(value.appProjects)){
+    const seen=new Set();
+    out.appProjects = value.appProjects.slice(0,60).map(row=>{
+      const text=(key,max)=>String(row?.[key]||"").trim().slice(0,max);
+      let id=text("id",120);
+      if(!/^[a-z0-9_-]+$/i.test(id)||seen.has(id))id=randomUUID();
+      seen.add(id);
+      const image={...cleanMedia(row?.image),kind:"image"};
+      const concept=!image.url && ["hike","pace","beat"].includes(row?.concept)?row.concept:"";
+      return {id,title:text("title",80),category:text("category",50),description:text("description",360),tech:text("tech",240),study:text("study",3000),image,concept};
+    }).filter(r=>r.title && r.category && r.description && r.tech && r.study && (r.image.url||r.concept));
+  }
+  const appIcons = new Set("Smartphone Layers3 PenTool Cloud ShieldCheck RefreshCw ShoppingBag Stethoscope GraduationCap Truck MapPin Building2".split(" "));
+  for(const key of ["appServices","appIndustries","appTools","appFaq"]){
+    if(!Array.isArray(value[key])) continue;
+    const seen=new Set(), service=key==="appServices",industry=key==="appIndustries",faq=key==="appFaq";
+    out[key]=value[key].slice(0,60).map(row=>{
+      const text=(k,n)=>String(row?.[k]||"").trim().slice(0,n);
+      let id=text("id",120);
+      if(!/^[a-z0-9_-]+$/i.test(id)||seen.has(id))id=randomUUID();
+      seen.add(id);
+      const card={id,title:text("title",faq?180:key==="appTools"?55:30),description:text("description",faq?1200:key==="appTools"?120:360)};
+      if(service||industry){
+        card.icon=appIcons.has(row?.icon)?row.icon:"Smartphone";
+        card.heading=text("heading",industry?45:80);
+        if(service)card.color=/^#[0-9a-f]{6}$/i.test(row?.color)?row.color:"#1160df";
+        else {card.action=text("action",25);card.result=text("result",75);}
+      }
+      if(key==="appTools")card.image={...cleanMedia(row?.image),kind:"image"};
+      return card;
+    }).filter(r=>r.title && r.description && (!(industry||service)||r.heading) && (!industry||(r.action&&r.result)) && (key!=="appTools"||r.image.url||/^tool-[0-7]$/.test(r.id)));
+  }
   if (value.cutPair) {
     const before = {...cleanMedia(value.cutPair.before),kind:"video"};
     const after = {...cleanMedia(value.cutPair.after),kind:"video"};

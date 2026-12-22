@@ -1,3 +1,5 @@
+import { softwareMenu } from "./softwarePage.js";
+import { analyticsMenu } from "./analyticsPage.js";
 import MenuConfig from "./models/MenuConfig.js";
 
 // The whole menu (every page's content) is one MongoDB document, and every public request reads it.
@@ -14,7 +16,7 @@ export async function readMenu({ fresh = false } = {}) {
   inflight = MenuConfig.findOne({ key: "primary" })
     .select({ items: 1, _id: 0 })
     .lean()
-    .then(config => { cached = config?.items ?? []; cachedAt = Date.now(); return cached; })
+    .then(config => { cached = softwareMenu(analyticsMenu(config?.items ?? [])); cachedAt = Date.now(); return cached; })
     .finally(() => { inflight = null; });
   return inflight;
 }
@@ -33,7 +35,7 @@ export async function writeMenu(menu) {
     }
   ).lean();
 
-  cached = config?.items ?? [];
+  cached = softwareMenu(analyticsMenu(config?.items ?? []));
   cachedAt = Date.now();
   return cached;
 }

@@ -295,7 +295,31 @@ const cutProject = new mongoose.Schema({
  id:String, title:{type:String,maxlength:100}, description:{type:String,maxlength:360},
  category:String, video:mediaSchema, image:mediaSchema,
 }, {_id:false});
+const mobileAppCard = new mongoose.Schema({
+ id:String,title:{type:String,maxlength:180},description:{type:String,maxlength:1200},
+ icon:String,color:String,heading:String,action:String,result:String,image:mediaSchema
+},{_id:false});
+const mobileProjectCard = new mongoose.Schema({
+ id:String,title:{type:String,maxlength:80},category:String,description:String,tech:String,study:String,image:mediaSchema,concept:String
+},{_id:false});
+const analyticsCard = new mongoose.Schema({
+ id:String,title:String,chart:String,category:String,description:String,heading:String,tech:String,solution:String,result:String,example:String,image:mediaSchema
+},{_id:false});
+const programmingCard = new mongoose.Schema({
+ id:String,title:String,icon:String,category:String,description:String,steps:String,tech:String,features:String,result:String,image:mediaSchema
+},{_id:false});
 const pageSchema = new mongoose.Schema({
+ swInitialized:Boolean, swStudioReady:Boolean,
+swSolutions:{type:[programmingCard],default:undefined}, swServices:{type:[programmingCard],default:undefined},swTools:{type:[programmingCard],default:undefined},
+ swIndustries:{type:[programmingCard],default:undefined},swProjects:{type:[programmingCard],default:undefined},
+ dsInitialized:Boolean,
+ dsServices:{type:[analyticsCard],default:undefined},dsTools:{type:[analyticsCard],default:undefined},
+ dsIndustries:{type:[analyticsCard],default:undefined},dsCases:{type:[analyticsCard],default:undefined},
+  appProjects:{type:[mobileProjectCard],default:undefined},
+  appServices:{type:[mobileAppCard],default:undefined},
+  appIndustries:{type:[mobileAppCard],default:undefined},
+  appTools:{type:[mobileAppCard],default:undefined},
+  appFaq:{type:[mobileAppCard],default:undefined},
   cutPair: {type:new mongoose.Schema({before:mediaSchema,after:mediaSchema},{_id:false}),default:undefined},
   cutServices: {type:[automationCard],default:undefined},
   cutPortfolio: {type:[cutProject],default:undefined},
