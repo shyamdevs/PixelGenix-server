@@ -308,7 +308,13 @@ const analyticsCard = new mongoose.Schema({
 const programmingCard = new mongoose.Schema({
  id:String,title:String,icon:String,category:String,description:String,steps:String,tech:String,features:String,result:String,image:mediaSchema
 },{_id:false});
+const crmCard = new mongoose.Schema({
+ id:String,title:String,icon:String,category:String,description:String,example:String,solution:String,values:String,trend:String,team:String,demo:Boolean,tech:String,features:String,result:String,image:mediaSchema
+},{_id:false});
 const pageSchema = new mongoose.Schema({
+ crmInitialized:Boolean,
+crmFeatures:{type:[crmCard],default:undefined}, crmServices:{type:[crmCard],default:undefined},crmReports:{type:[crmCard],default:undefined},
+ crmIndustries:{type:[crmCard],default:undefined},crmProjects:{type:[crmCard],default:undefined},
  swInitialized:Boolean, swStudioReady:Boolean,
 swSolutions:{type:[programmingCard],default:undefined}, swServices:{type:[programmingCard],default:undefined},swTools:{type:[programmingCard],default:undefined},
  swIndustries:{type:[programmingCard],default:undefined},swProjects:{type:[programmingCard],default:undefined},

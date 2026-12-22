@@ -1,3 +1,4 @@
+import { crmMenu } from "./crmPage.js";
 import { softwareMenu } from "./softwarePage.js";
 import { analyticsMenu } from "./analyticsPage.js";
 import MenuConfig from "./models/MenuConfig.js";
@@ -16,7 +17,7 @@ export async function readMenu({ fresh = false } = {}) {
   inflight = MenuConfig.findOne({ key: "primary" })
     .select({ items: 1, _id: 0 })
     .lean()
-    .then(config => { cached = softwareMenu(analyticsMenu(config?.items ?? [])); cachedAt = Date.now(); return cached; })
+    .then(config => { cached = crmMenu(softwareMenu(analyticsMenu(config?.items ?? []))); cachedAt = Date.now(); return cached; })
     .finally(() => { inflight = null; });
   return inflight;
 }
@@ -35,7 +36,7 @@ export async function writeMenu(menu) {
     }
   ).lean();
 
-  cached = softwareMenu(analyticsMenu(config?.items ?? []));
+  cached = crmMenu(softwareMenu(analyticsMenu(config?.items ?? [])));
   cachedAt = Date.now();
   return cached;
 }

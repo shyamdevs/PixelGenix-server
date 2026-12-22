@@ -90,6 +90,23 @@ function cleanSection(section = {}) {
 // Missing lists use the initial catalogue. An explicit [] clears the list.
 function cleanAutomation(value) {
   const out = {};
+  if(value.crmInitialized===true) out.crmInitialized=true;
+  for(const key of ["crmServices","crmFeatures","crmReports","crmIndustries","crmProjects"]){
+    if(!Array.isArray(value[key]))continue;
+    const seen=new Set();
+    out[key]=value[key].slice(0,60).map(row=>{
+      const str=(k,n)=>String(row?.[k]||"").trim().slice(0,n);
+      let id=str("id",120);
+      if(!/^[a-z0-9_-]+$/i.test(id)||seen.has(id))id=randomUUID();
+      seen.add(id);
+      const image={...cleanMedia(row?.image),kind:"image"};
+      const r={id,title:str("title",100),description:str("description",600),image};
+      r.icon=str("icon",32); r.example=str("example",360);
+      if(key==="crmReports"){r.values=str("values",150);r.trend=str("trend",125);r.team=str("team",350)}
+      if(key==="crmProjects"){r.category=str("category",75);r.solution=str("solution",900);r.tech=str("tech",260);r.features=str("features",600);r.demo=!image.url&&["crm-insight","crm-desk"].includes(id);if(!r.demo)r.result=str("result",420)}
+      return r
+    }).filter(r=>r.title&&(key==="crmReports"?r.values&&r.trend&&r.team:r.description)&&(key!=="crmProjects"||(r.category&&r.features&&r.solution&&r.tech&&(r.image.url||r.demo))));
+  }
   if(value.swInitialized===true) out.swInitialized=true;
   if(value.swStudioReady===true) out.swStudioReady=true;
   for(const key of ["swServices","swSolutions","swTools","swIndustries","swProjects"]){
