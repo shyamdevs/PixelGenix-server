@@ -1,3 +1,8 @@
+import { forgeMenu } from "./forgePage.js";
+import { apexMenu } from "./apexPage.js";
+import { altitudeMenu } from "./altitudePage.js";
+import { relayMenu } from "./relayPage.js";
+import { shieldMenu } from "./shieldPage.js";
 import { crmMenu } from "./crmPage.js";
 import { softwareMenu } from "./softwarePage.js";
 import { analyticsMenu } from "./analyticsPage.js";
@@ -17,7 +22,7 @@ export async function readMenu({ fresh = false } = {}) {
   inflight = MenuConfig.findOne({ key: "primary" })
     .select({ items: 1, _id: 0 })
     .lean()
-    .then(config => { cached = crmMenu(softwareMenu(analyticsMenu(config?.items ?? []))); cachedAt = Date.now(); return cached; })
+    .then(config => { cached = forgeMenu(apexMenu(altitudeMenu(relayMenu(shieldMenu(crmMenu(softwareMenu(analyticsMenu(config?.items ?? [])))))))); cachedAt = Date.now(); return cached; })
     .finally(() => { inflight = null; });
   return inflight;
 }
@@ -36,7 +41,7 @@ export async function writeMenu(menu) {
     }
   ).lean();
 
-  cached = crmMenu(softwareMenu(analyticsMenu(config?.items ?? [])));
+  cached = forgeMenu(apexMenu(altitudeMenu(relayMenu(shieldMenu(crmMenu(softwareMenu(analyticsMenu(config?.items ?? []))))))));
   cachedAt = Date.now();
   return cached;
 }

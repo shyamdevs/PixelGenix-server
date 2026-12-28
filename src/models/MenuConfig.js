@@ -311,7 +311,37 @@ const programmingCard = new mongoose.Schema({
 const crmCard = new mongoose.Schema({
  id:String,title:String,icon:String,category:String,description:String,example:String,solution:String,values:String,trend:String,team:String,demo:Boolean,tech:String,features:String,result:String,image:mediaSchema
 },{_id:false});
+const shieldCard = new mongoose.Schema({
+ id:String,title:String,icon:String,category:String,description:String,solution:String,before:String,after:String,approved:Boolean,tech:String,result:String,image:mediaSchema
+},{_id:false});
+const relayCard = new mongoose.Schema({
+ id:String,title:String,description:String,channel:String
+},{_id:false});
+const altitudeCard = new mongoose.Schema({
+ id:String,title:String,description:String,channel:String
+},{_id:false});
+const apexCard = new mongoose.Schema({
+ id:String,title:String,description:String,channel:String
+},{_id:false});
+const forgeCard = new mongoose.Schema({
+ id:String,title:String,description:String,channel:String
+},{_id:false});
 const pageSchema = new mongoose.Schema({
+ forgeInitialized:Boolean,
+ forgeModules:{type:[forgeCard],default:undefined},
+ forgeIndustries:{type:[forgeCard],default:undefined},forgeFaq:{type:[forgeCard],default:undefined},
+ apexInitialized:Boolean,
+ apexServices:{type:[apexCard],default:undefined},
+ apexPlatforms:{type:[apexCard],default:undefined},apexFaq:{type:[apexCard],default:undefined},
+ altitudeInitialized:Boolean,
+ altitudeServices:{type:[altitudeCard],default:undefined},
+ altitudeHosting:{type:[altitudeCard],default:undefined},altitudeFaq:{type:[altitudeCard],default:undefined},
+ relayInitialized:Boolean,
+ relayServices:{type:[relayCard],default:undefined},
+ relayIndustries:{type:[relayCard],default:undefined},relayFaq:{type:[relayCard],default:undefined},
+ shieldInitialized:Boolean,
+ shieldServices:{type:[shieldCard],default:undefined},shieldTools:{type:[shieldCard],default:undefined},
+ shieldIndustries:{type:[shieldCard],default:undefined},shieldProjects:{type:[shieldCard],default:undefined},
  crmInitialized:Boolean,
 crmFeatures:{type:[crmCard],default:undefined}, crmServices:{type:[crmCard],default:undefined},crmReports:{type:[crmCard],default:undefined},
  crmIndustries:{type:[crmCard],default:undefined},crmProjects:{type:[crmCard],default:undefined},

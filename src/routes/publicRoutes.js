@@ -7,6 +7,10 @@ const slugify = value => String(value || "page").toLowerCase().trim().replace(/[
 
 // The source-file links of templates are for buyers only: visitors get a hasFile flag instead.
 const scrub = content => {
+ if(content?.shieldTools || content?.shieldProjects){
+   content={...content};
+   for(const key of ["shieldTools","shieldProjects"]) if(Array.isArray(content[key])) content[key]=content[key].filter(row=>row.approved===true)
+ }
   if (!content || !(Array.isArray(content.templates) || Array.isArray(content.templatePlans))) return content;
   return { ...content,
     templates: (content.templates || []).map(({ downloadUrl, ...rest }) => ({ ...rest, hasFile: Boolean(downloadUrl) })),

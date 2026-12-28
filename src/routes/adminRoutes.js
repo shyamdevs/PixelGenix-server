@@ -90,6 +90,71 @@ function cleanSection(section = {}) {
 // Missing lists use the initial catalogue. An explicit [] clears the list.
 function cleanAutomation(value) {
   const out = {};
+  if(value.forgeInitialized===true) out.forgeInitialized=true;
+  for(const key of ["forgeModules","forgeIndustries","forgeFaq"]){
+    if(!Array.isArray(value[key]))continue;
+    const seen=new Set();
+    out[key]=value[key].slice(0,60).map(row=>{
+      const str=(k,n)=>String(row?.[k]||"").trim().slice(0,n);
+      let id=str("id",120);
+      if(!/^[a-z0-9_-]+$/i.test(id)||seen.has(id))id=randomUUID();
+      seen.add(id);
+      return {id,title:str("title",100),description:str("description",600),channel:["Operations","Sales","Finance","Purchasing","People"].includes(row?.channel)?row.channel:"Operations"}
+    }).filter(r=>r.title&&r.description);
+  }
+  if(value.apexInitialized===true) out.apexInitialized=true;
+  for(const key of ["apexServices","apexPlatforms","apexFaq"]){
+    if(!Array.isArray(value[key]))continue;
+    const seen=new Set();
+    out[key]=value[key].slice(0,60).map(row=>{
+      const str=(k,n)=>String(row?.[k]||"").trim().slice(0,n);
+      let id=str("id",120);
+      if(!/^[a-z0-9_-]+$/i.test(id)||seen.has(id))id=randomUUID();
+      seen.add(id);
+      return {id,title:str("title",100),description:str("description",600),channel:["Design","Art","Code","Levels","Online","Testing"].includes(row?.channel)?row.channel:"Design"}
+    }).filter(r=>r.title&&r.description);
+  }
+  if(value.altitudeInitialized===true) out.altitudeInitialized=true;
+  for(const key of ["altitudeServices","altitudeHosting","altitudeFaq"]){
+    if(!Array.isArray(value[key]))continue;
+    const seen=new Set();
+    out[key]=value[key].slice(0,60).map(row=>{
+      const str=(k,n)=>String(row?.[k]||"").trim().slice(0,n);
+      let id=str("id",120);
+      if(!/^[a-z0-9_-]+$/i.test(id)||seen.has(id))id=randomUUID();
+      seen.add(id);
+      return {id,title:str("title",100),description:str("description",600),channel:["Cloud","Domain","Hosting","Email","Backup"].includes(row?.channel)?row.channel:"Cloud"}
+    }).filter(r=>r.title&&r.description);
+  }
+  if(value.relayInitialized===true) out.relayInitialized=true;
+  for(const key of ["relayServices","relayIndustries","relayFaq"]){
+    if(!Array.isArray(value[key]))continue;
+    const seen=new Set();
+    out[key]=value[key].slice(0,60).map(row=>{
+      const str=(k,n)=>String(row?.[k]||"").trim().slice(0,n);
+      let id=str("id",120);
+      if(!/^[a-z0-9_-]+$/i.test(id)||seen.has(id))id=randomUUID();
+      seen.add(id);
+      return {id,title:str("title",100),description:str("description",600),channel:["IVR","WhatsApp","Voice","Reports"].includes(row?.channel)?row.channel:"IVR"}
+    }).filter(r=>r.title&&r.description);
+  }
+  if(value.shieldInitialized===true) out.shieldInitialized=true;
+  for(const key of ["shieldServices","shieldTools","shieldIndustries","shieldProjects"]){
+    if(!Array.isArray(value[key]))continue;
+    const seen=new Set();
+    out[key]=value[key].slice(0,60).map(row=>{
+      const str=(k,n)=>String(row?.[k]||"").trim().slice(0,n);
+      let id=str("id",120);
+      if(!/^[a-z0-9_-]+$/i.test(id)||seen.has(id))id=randomUUID();
+      seen.add(id);
+      const image={...cleanMedia(row?.image),kind:"image"};
+      const r={id,title:str("title",100),description:str("description",600),image};
+      r.icon=str("icon",32);
+      if(key==="shieldTools"||key==="shieldProjects"){r.category=str("category",75);r.approved=row?.approved===true}
+      if(key==="shieldProjects"){r.solution=str("solution",900);r.tech=str("tech",260);r.before=str("before",360);r.after=str("after",360);r.result=str("result",420)}
+      return r
+    }).filter(r=>r.title&&(key==="shieldTools"?r.category&&r.image.url:r.description)&&(key!=="shieldProjects"||(r.category&&r.solution&&r.tech&&r.before&&r.after&&r.image.url&&r.result)));
+  }
   if(value.crmInitialized===true) out.crmInitialized=true;
   for(const key of ["crmServices","crmFeatures","crmReports","crmIndustries","crmProjects"]){
     if(!Array.isArray(value[key]))continue;
