@@ -327,6 +327,7 @@ const forgeCard = new mongoose.Schema({
  id:String,title:String,description:String,channel:String
 },{_id:false});
 const pageSchema = new mongoose.Schema({
+ paradeInitialized:Boolean, paradeExpanded:Boolean, paradeData:mongoose.Schema.Types.Mixed,
  forgeInitialized:Boolean,
  forgeModules:{type:[forgeCard],default:undefined},
  forgeIndustries:{type:[forgeCard],default:undefined},forgeFaq:{type:[forgeCard],default:undefined},

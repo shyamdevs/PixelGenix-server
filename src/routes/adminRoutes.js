@@ -90,6 +90,26 @@ function cleanSection(section = {}) {
 // Missing lists use the initial catalogue. An explicit [] clears the list.
 function cleanAutomation(value) {
   const out = {};
+  if(value.paradeData && typeof value.paradeData==="object"){
+    out.paradeData={};
+    for(const key of ["industries","directory","faq","process","goals","why","options"]){
+      const rows=value.paradeData[key];
+      if(!Array.isArray(rows))continue;
+      const seen=new Set();
+      out.paradeData[key]=rows.slice(0,250).flatMap(row=>{
+        if(!row||typeof row.id!=="string"||!row.id||row.id.length>220||seen.has(row.id))return [];
+        const card={id:row.id,enabled:row.enabled!==false};
+        for(const field of ["title","heading","body","line","group","tags","icon","url"]){
+          if(typeof row[field]==="string")card[field]=row[field].trim().slice(0,field==="body"?1500:220)
+        }
+        if(card.url&&!/^\/(?!\/)[\w/-]+$/.test(card.url))return [];
+        if((key!=="directory"||card.url)&&(!card.title||!card.body))return [];
+        seen.add(card.id);return [card]
+      })
+    }
+  }
+  if(value.paradeExpanded===true) out.paradeExpanded=true;
+  if(value.paradeInitialized===true) out.paradeInitialized=true;
   if(value.forgeInitialized===true) out.forgeInitialized=true;
   for(const key of ["forgeModules","forgeIndustries","forgeFaq"]){
     if(!Array.isArray(value[key]))continue;
