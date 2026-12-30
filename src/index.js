@@ -1,3 +1,4 @@
+import internRoutes from "./internRoutes.js";
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -52,6 +53,7 @@ app.set("trust proxy", 1);
 app.use("/api", clickSoundRoutes);
 app.use("/api", publicMessages);
 app.use("/api", homeRoutes);
+app.use("/api", internRoutes);
 app.use("/api", publicRoutes);
 app.use("/api/admin/uploads", uploadRoutes);
 app.use("/api/admin/messages", adminMessages);
