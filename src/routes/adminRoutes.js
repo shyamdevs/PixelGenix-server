@@ -566,6 +566,10 @@ function cleanPage(value = {}) {
     },
     // Web Development page: featured projects of the scroll showcase (admin-editable).
     featuredProjects: (Array.isArray(value.featuredProjects) ? value.featuredProjects : []).slice(0, 24).map(item => ({
+      /* PixelGenix project screenshots */
+      longDescription: String(item?.longDescription || "").trim().slice(0, 5000),
+      gallery: (Array.isArray(item?.gallery) ? item.gallery : []).slice(0, 20)
+        .map(media => ({ ...cleanMedia(media), kind: "image" })).filter(media => media.url),
       id: String(item?.id || randomUUID()).slice(0, 120),
       title: String(item?.title || "").trim().slice(0, 120),
       category: String(item?.category || "").trim().slice(0, 80),
@@ -581,6 +585,10 @@ function cleanPage(value = {}) {
       ["ctaLink", safeLink(value.featuredSettings?.ctaLink).slice(0, 300)]]),
     // Web Development page: Static / Dynamic / E-commerce website projects (admin-editable, shown after the featured showcase).
     webProjects: (Array.isArray(value.webProjects) ? value.webProjects : []).slice(0, 400).map(item => ({
+      /* PixelGenix project screenshots */
+      longDescription: String(item?.longDescription || "").trim().slice(0, 5000),
+      gallery: (Array.isArray(item?.gallery) ? item.gallery : []).slice(0, 20)
+        .map(media => ({ ...cleanMedia(media), kind: "image" })).filter(media => media.url),
       id: String(item?.id || randomUUID()).slice(0, 120),
       type: ["static", "dynamic", "ecommerce"].includes(item?.type) ? item.type : "static",
       title: String(item?.title || "").trim().slice(0, 120),

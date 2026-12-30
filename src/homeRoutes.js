@@ -18,7 +18,7 @@ const fields = {
   projects: ["title", "category", "body", "tech", "url", "image"],
   tools: ["title", "category"],
   achievements: ["title", "body"],
-  testimonials: ["title", "body", "role"],
+  testimonials: ["title", "body"],
 };
 function check(ok, message) {
   if (!ok) throw new Error(message);
@@ -88,6 +88,25 @@ export function validate(raw) {
           "Select an icon",
         );
         item.symbol = r.symbol;
+      }
+      if (key === "testimonials") {
+        const rating = String(r.rating ?? "").trim();
+        const count = String(r.reviewCount ?? "").trim();
+        const date = String(r.reviewDate ?? "").trim();
+        if (rating) {
+          check(/^[1-5]$/.test(rating), "Choose a rating from 1 to 5.");
+          item.rating = rating;
+        }
+        if (count) {
+          check(/^[1-9]\d{0,7}$/.test(count), "Enter a positive review count.");
+          item.reviewCount = count;
+        }
+        if (date) {
+          const stamp = Date.parse(date);
+          check(/^\d{4}-\d{2}-\d{2}$/.test(date) && stamp <= Date.now() &&
+            new Date(stamp).toISOString().slice(0,10) === date, "Check the review date.");
+          item.reviewDate = date;
+        }
       }
       return item;
     });
