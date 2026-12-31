@@ -1,3 +1,4 @@
+import credentialRoutes from "./credentialRoutes.js";
 import internRoutes from "./internRoutes.js";
 import "dotenv/config";
 import express from "express";
@@ -54,6 +55,7 @@ app.use("/api", clickSoundRoutes);
 app.use("/api", publicMessages);
 app.use("/api", homeRoutes);
 app.use("/api", internRoutes);
+app.use("/api", credentialRoutes);
 app.use("/api", publicRoutes);
 app.use("/api/admin/uploads", uploadRoutes);
 app.use("/api/admin/messages", adminMessages);
