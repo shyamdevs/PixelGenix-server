@@ -61,6 +61,17 @@ export const limits = {
   reg: 40,
 };
 export const limit = (k) => limits[k] || (k in notes ? 4000 : 160);
+export const registration = (v) =>
+  typeof v === "string" ? v.replace(/\s/g, "-") : "";
+export function registrationInput(e) {
+  const el = e.currentTarget,
+    next = registration(el.value);
+  if (next !== el.value) {
+    const { selectionStart: a, selectionEnd: b } = el;
+    el.value = next;
+    if (a !== null) el.setSelectionRange(a, b);
+  }
+}
 export const normalize = (v) =>
   typeof v === "string" ? v.trim().toUpperCase() : "";
 export function validate(v, step) {
@@ -89,7 +100,7 @@ export function validate(v, step) {
       return "Check " + label + ".";
   }
   if (step === 0) {
-    if (!/^[A-Z0-9][A-Z0-9./_-]{2,39}$/.test(normalize(v.reg)))
+    if (!/^[A-Za-z0-9][A-Za-z0-9./_-]{2,39}$/.test(registration(v.reg)))
       return "Use 3–40 letters, digits, dots, slashes, underscores or hyphens for registration.";
     if (v.start > v.end) return "End date must follow the start date.";
   } else {

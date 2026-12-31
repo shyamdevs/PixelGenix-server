@@ -7,7 +7,7 @@ import {
   notes,
   grades,
   signature,
-  normalize,
+  registration,
   validate,
 } from "./credentialFields.mjs";
 const routes = Router();
@@ -75,7 +75,7 @@ routes.post(
     const record =
       typeof reg === "string" &&
       Number.isSafeInteger(revision) &&
-      (await Model.findOne({ _id: normalize(reg), revision })
+      (await Model.findOne({ _id: registration(reg), revision })
         .select("attachment")
         .lean());
     if (!record?.attachment?.data)
@@ -134,18 +134,16 @@ routes.post(
       data = Object.fromEntries(
         fields.map((k) => [k, typeof b[k] === "string" ? b[k].trim() : ""]),
       );
-    data.reg = normalize(data.reg);
+    data.reg = registration(b.reg);
     data.ratings = b.ratings;
     if (b.attachment === null) data.attachment = null;
     else if (b.attachment !== undefined) {
       data.attachment = checkedFile(b.attachment);
       if (!data.attachment)
-        return res
-          .status(400)
-          .json({
-            message:
-              "Invalid certificate. Upload PDF, JPG, PNG or WebP up to 3 MB.",
-          });
+        return res.status(400).json({
+          message:
+            "Invalid certificate. Upload PDF, JPG, PNG or WebP up to 3 MB.",
+        });
     }
     for (let i = 0; i < 3; i++) {
       const message = validate(data, i);
@@ -200,10 +198,10 @@ routes.post(
       /^[a-f0-9]{48}$/.test(key) &&
       typeof reg === "string" &&
       reg.length <= 40 &&
-      (await Model.findOne({ _id: normalize(reg), key, active: true })
+      (await Model.findOne({ _id: registration(reg), key, active: true })
         .select([...fields, "ratings", "attachment", "-_id"].join(" "))
         .lean());
-    if (!record)
+    if (!record || record.reg !== registration(reg))
       return res.status(404).json({
         message:
           "No active certificate matches this QR and registration number.",
