@@ -15,9 +15,12 @@ const messageSchema = new mongoose.Schema({
   email: { type: String, default: "", maxlength: 200 },
   phone: { type: String, default: "", maxlength: 60 },
   answers: { type: [answerSchema], default: [] },
+  trashUntil: Date,
+  trashBatch: String,
   read: { type: Boolean, default: false },
   ip: { type: String, default: "", maxlength: 80 },
 }, { collection: "messages", timestamps: true, versionKey: false });
+messageSchema.index({ trashUntil: 1 }, { expireAfterSeconds: 0 });
 messageSchema.index({ createdAt: -1 });
 messageSchema.index({ read: 1, createdAt: -1 });
 

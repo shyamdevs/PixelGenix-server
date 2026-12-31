@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import mongoose from "mongoose";
 import Message from "../models/Message.js";
@@ -47,9 +48,46 @@ publicMessages.post("/messages", async (req, res, next) => {
 export const adminMessages = Router();
 adminMessages.use(requireAdmin);
 
+async function trashMessages(ids, res) {
+  const batch = randomUUID();
+  const until = new Date(Date.now() + 5000);
+  const result = await Message.updateMany(
+    { _id: { $in: [...new Set(ids)] }, trashUntil: null },
+    { $set: { trashUntil: until, trashBatch: batch } }, { timestamps: false }
+  );
+  if (!result.modifiedCount) return res.status(404).json({ message: "Messages no longer available. Refresh the inbox." });
+  return res.json({ ok: true, deleted: result.modifiedCount, batch, remaining: Math.max(0, until.getTime() - Date.now()) });
+}
+
+adminMessages.post("/undo", async (req, res, next) => {
+  const batch = req.body?.batch;
+  if (typeof batch !== "string" || !/^[0-9a-f-]{36}$/.test(batch)) return res.status(400).json({ message: "Invalid undo request." });
+  try {
+    const result = await Message.updateMany(
+      { trashBatch: batch, trashUntil: { $gt: new Date() } },
+      { $unset: { trashBatch: 1, trashUntil: 1 } }, { timestamps: false }
+    );
+    if (!result.modifiedCount) return res.status(410).json({ message: "Undo expired or already used." });
+    res.json({ restored: result.modifiedCount });
+  } catch (error) { next(error); }
+});
+
+adminMessages.post(["/trash", "/bulk-delete"], async (req, res, next) => {
+  const ids = req.body?.ids;
+  if (!Array.isArray(ids) || !ids.length || ids.length > 200 ||
+      !ids.every(id => typeof id === "string" && /^[a-f0-9]{24}$/i.test(id))) {
+    return res.status(400).json({ message: "Select between 1 and 200 valid messages." });
+  }
+  try {
+    await trashMessages(ids, res);
+  } catch (error) { next(error); }
+});
+
 adminMessages.get("/", async (req, res, next) => {
   try {
-    const filter = {};
+    // Also clean up on hosts that disable automatic TTL index creation.
+    await Message.deleteMany({ trashUntil: { $lte: new Date() } });
+    const filter = { trashUntil: null };
     if (CHANNELS.includes(req.query.channel)) filter.channel = req.query.channel;
     // "User" tab = Talk-to-a-human tickets; they are kept out of "Contact".
     if (req.query.channel === "user") filter.formName = /^Support ticket /;
@@ -63,7 +101,7 @@ adminMessages.get("/", async (req, res, next) => {
     const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 100));
     const [messages, unread, total] = await Promise.all([
       Message.find(filter).sort({ createdAt: -1 }).limit(limit).lean(),
-      Message.countDocuments({ read: false }), Message.countDocuments({}),
+      Message.countDocuments({ trashUntil: null, read: false }), Message.countDocuments({ trashUntil: null }),
     ]);
     res.set("Cache-Control", "no-store");
     res.json({ messages: messages.map(item => ({ ...item, id: String(item._id), _id: undefined, ip: undefined })), unread, total });
@@ -71,12 +109,12 @@ adminMessages.get("/", async (req, res, next) => {
 });
 
 adminMessages.get("/unread-count", async (_req, res, next) => {
-  try { res.set("Cache-Control", "no-store"); res.json({ unread: await Message.countDocuments({ read: false }) }); }
+  try { res.set("Cache-Control", "no-store"); res.json({ unread: await Message.countDocuments({ trashUntil: null, read: false }) }); }
   catch (error) { next(error); }
 });
 
 adminMessages.post("/mark-all-read", async (_req, res, next) => {
-  try { await Message.updateMany({ read: false }, { $set: { read: true } }); res.json({ ok: true }); }
+  try { await Message.updateMany({ trashUntil: null, read: false }, { $set: { read: true } }); res.json({ ok: true }); }
   catch (error) { next(error); }
 });
 
@@ -84,7 +122,7 @@ const validId = (req, res, next) => (mongoose.isValidObjectId(req.params.id) ? n
 
 adminMessages.patch("/:id", validId, async (req, res, next) => {
   try {
-    const found = await Message.findByIdAndUpdate(req.params.id, { $set: { read: Boolean(req.body?.read) } }, { new: true }).lean();
+    const found = await Message.findOneAndUpdate({ _id: req.params.id, trashUntil: null }, { $set: { read: Boolean(req.body?.read) } }, { new: true }).lean();
     if (!found) return res.status(404).json({ message: "Message not found." });
     res.json({ ok: true });
   } catch (error) { next(error); }
@@ -92,8 +130,6 @@ adminMessages.patch("/:id", validId, async (req, res, next) => {
 
 adminMessages.delete("/:id", validId, async (req, res, next) => {
   try {
-    const found = await Message.findByIdAndDelete(req.params.id).lean();
-    if (!found) return res.status(404).json({ message: "Message not found." });
-    res.json({ ok: true });
+    await trashMessages([req.params.id], res);
   } catch (error) { next(error); }
 });
