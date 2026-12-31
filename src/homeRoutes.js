@@ -150,4 +150,8 @@ router.put("/admin/homepage", requireAdmin, async (req, res, next) => {
     next(e);
   }
 });
+export async function homepageProjects() {
+  const page = await Home.findById("main").select({"content.projects":1}).lean();
+  return page?.content?.projects || [];
+}
 export default router;

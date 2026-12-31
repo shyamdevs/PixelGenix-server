@@ -2,6 +2,8 @@ import { Router } from "express";
 import { readMenu } from "../store.js";
 import { syncCodePages } from "../code-pages/sync.js";
 import { planAmount } from "../templatePricing.js";
+import { homepageProjects } from "../homeRoutes.js";
+import { archiveMenu, isArchive } from "../projectArchive.js";
 const router = Router();
 const slugify = value => String(value || "page").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 100) || "page";
 
@@ -28,9 +30,10 @@ router.get("/menu", async (req, res, next) => {
     // The navbar / footer only need labels and links. Every page's full content (designs, projects, blogs...) used to ride along on every
     // page load; it is now fetched per page from /pages/:slug. Add ?full=1 to get the old, complete answer.
     const full = req.query.full === "1";
+    const publicMenu = full && menu.some(isArchive) ? archiveMenu(menu, await homepageProjects()) : menu;
     const content = value => (full ? scrub(value) : undefined);
     res.set("Cache-Control", PUBLIC_CACHE);
-    res.json(menu.filter(item => item.enabled !== false).sort((a, b) => a.order - b.order).map(item => ({
+    res.json(publicMenu.filter(item => item.enabled !== false).sort((a, b) => a.order - b.order).map(item => ({
       ...item, pageContent: content(item.pageContent), slug: item.slug || slugify(item.label), href: `/menu/${item.slug || slugify(item.label)}`,
       items: (item.items || []).filter(child => child.enabled !== false).sort((a, b) => a.order - b.order).map(child => ({
         ...child, pageContent: content(child.pageContent), slug: child.slug || slugify(child.label), href: `/services/${child.slug || slugify(child.label)}`,
@@ -48,7 +51,10 @@ router.get("/pages/:slug", async (req, res, next) => {
     const page = parent ? { ...parent, pageType: "menu" } : child ? { ...child, pageType: "submenu" } : null;
     if (!page) return res.status(404).json({ message: "Page not found." });
     res.set("Cache-Control", PUBLIC_CACHE);
-    const pageContent = scrub(page.pageContent || {});
+    const contentPage = parent && isArchive(parent)
+      ? archiveMenu(menu, await homepageProjects())[menu.indexOf(parent)]
+      : page;
+    const pageContent = scrub(contentPage.pageContent || {});
     // Drafts never reach the public site.
     if (Array.isArray(pageContent.blogs)) pageContent.blogs = pageContent.blogs.filter(post => post.published !== false);
     res.json({ id: page.id, label: page.label, slug: page.slug || slugify(page.label), pageType: page.pageType, pageContent });

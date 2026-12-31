@@ -1,5 +1,7 @@
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
+import { homepageProjects } from "../homeRoutes.js";
+import { archiveMenu, stripLinked, isArchive } from "../projectArchive.js";
 import { readMenu, writeMenu } from "../store.js";
 import { requireAdmin } from "../auth.js";
 import { cleanDesign, cleanImport, cleanCodeSource } from "../design/index.js";
@@ -662,13 +664,15 @@ function cleanMenu(body) {
 router.get("/menu", async (_req, res, next) => {
   try {
     await syncCodePages().catch(error => console.error("[code-pages] sync failed:", error.message)); // pages written in code show up here
-    res.json(await readMenu({ fresh: true }));
+    const menu = await readMenu({ fresh: true });
+    res.json(menu.some(isArchive) ? archiveMenu(menu, await homepageProjects()) : menu);
   } catch (error) { next(error); }
 });
 router.put("/menu", async (req, res, next) => {
   try {
     if (!Array.isArray(req.body)) return res.status(400).json({ message: "Menu must be an array." });
-    const clean = cleanMenu(req.body);
+    const manualMenu = cleanMenu(stripLinked(req.body));
+    const clean = manualMenu.some(isArchive) ? archiveMenu(manualMenu, await homepageProjects()) : manualMenu;
     const slugs = clean.flatMap(entry => [entry.slug, ...entry.items.map(child => child.slug)]);
     if (new Set(slugs).size !== slugs.length) return res.status(400).json({ message: "Menu and submenu URL slugs must be unique." });
     await writeMenu(clean);
