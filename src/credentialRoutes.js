@@ -24,6 +24,7 @@ const Model =
         key: String,
         active: Boolean,
         revision: Number,
+        photo: { type: mongoose.Schema.Types.Mixed, default: null },
         attachment: { type: mongoose.Schema.Types.Mixed, default: null },
       },
       { timestamps: true },
@@ -61,7 +62,7 @@ routes.get(
   run(async (req, res) =>
     res.json({
       records: await Model.find()
-        .select("-attachment.data")
+        .select("-attachment.data -photo.data")
         .sort({ updatedAt: -1 })
         .lean(),
     }),
@@ -76,13 +77,13 @@ routes.post(
       typeof reg === "string" &&
       Number.isSafeInteger(revision) &&
       (await Model.findOne({ _id: registration(reg), revision })
-        .select("attachment")
+        .select("attachment photo")
         .lean());
-    if (!record?.attachment?.data)
+    if (!record?.attachment?.data && !record?.photo?.data)
       return res
         .status(404)
         .json({ message: "Certificate changed. Refresh the list." });
-    res.json({ attachment: record.attachment });
+    res.json({ attachment: record.attachment, photo: record.photo });
   }),
 );
 function checkedFile(f) {
@@ -136,6 +137,25 @@ routes.post(
       );
     data.reg = registration(b.reg);
     data.ratings = b.ratings;
+    if (b.photo === null) data.photo = null;
+    else if (b.photo !== undefined) {
+      const jpeg = b.photo?.data;
+      const bytes =
+        typeof jpeg === "string" && jpeg.length <= 180000
+          ? Buffer.from(jpeg, "base64")
+          : null;
+      if (
+        !bytes ||
+        bytes.length < 5 ||
+        bytes.toString("base64") !== jpeg ||
+        !jpeg.startsWith("/9j/") ||
+        bytes.readUInt16BE(bytes.length - 2) !== 0xffd9
+      )
+        return res.status(400).json({
+          message: "Invalid intern photo. Please choose another image.",
+        });
+      data.photo = { data: jpeg, present: true };
+    }
     if (b.attachment === null) data.attachment = null;
     else if (b.attachment !== undefined) {
       data.attachment = checkedFile(b.attachment);
@@ -199,12 +219,13 @@ routes.post(
       typeof reg === "string" &&
       reg.length <= 40 &&
       (await Model.findOne({ _id: registration(reg), key, active: true })
-        .select([...fields, "ratings", "attachment", "-_id"].join(" "))
+        .select([...fields, "ratings", "attachment", "photo", "-_id"].join(" "))
         .lean());
     if (!record || record.reg !== registration(reg))
       return res.status(404).json({
         message:
           "No active certificate matches this QR and registration number.",
+        code: "NO_MATCH",
       });
     res.json({ record });
   }),
