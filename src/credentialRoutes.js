@@ -1,3 +1,4 @@
+import { status, allowed, wrong } from "./attempts.js";
 import { Router } from "express";
 import mongoose from "mongoose";
 import { randomBytes, createHash } from "node:crypto";
@@ -193,9 +194,12 @@ routes.post(
     res.json({ record });
   }),
 );
+routes.post("/intern-credentials/status", run(status));
 routes.post(
   "/intern-credentials/verify",
   run(async (req, res) => {
+    const id = await allowed(req, res);
+    if (!id) return;
     const now = Date.now();
     const _id = createHash("sha256")
       .update(String(req.ip) + "|" + Math.floor(now / 600000))
@@ -213,20 +217,35 @@ routes.post(
         .status(429)
         .json({ message: "Too many attempts. Try again in 10 minutes." });
     const { key, reg } = req.body || {};
-    const record =
-      typeof key === "string" &&
-      /^[a-f0-9]{48}$/.test(key) &&
-      typeof reg === "string" &&
-      reg.length <= 40 &&
-      (await Model.findOne({ _id: registration(reg), key, active: true })
-        .select([...fields, "ratings", "attachment", "photo", "-_id"].join(" "))
-        .lean());
-    if (!record || record.reg !== registration(reg))
-      return res.status(404).json({
-        message:
-          "No active certificate matches this QR and registration number.",
-        code: "NO_MATCH",
-      });
+    if (
+      typeof key !== "string" ||
+      !/^[a-f0-9]{48}$/.test(key) ||
+      typeof reg !== "string" ||
+      !reg.trim() ||
+      reg.length > 40
+    )
+      return res
+        .status(400)
+        .json({
+          message: "Scan your certificate and enter a registration number.",
+        });
+    const record = await Model.findOne({
+      _id: registration(reg),
+      key,
+      active: true,
+    })
+      .select([...fields, "ratings", "attachment", "photo", "-_id"].join(" "))
+      .lean();
+    if (!record || record.reg !== registration(reg)) {
+      if (!(await Model.exists({ key, active: true })))
+        return res
+          .status(404)
+          .json({
+            message: "This QR code is not active. Please contact PixelGenix.",
+          });
+      return wrong(id, res);
+    }
+    if (!(await allowed(req, res))) return;
     res.json({ record });
   }),
 );
