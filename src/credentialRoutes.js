@@ -24,6 +24,7 @@ const Model =
         key: String,
         active: Boolean,
         revision: Number,
+        attachment: { type: mongoose.Schema.Types.Mixed, default: null },
       },
       { timestamps: true },
     ),
@@ -58,9 +59,73 @@ routes.get(
   admin,
   requireAdmin,
   run(async (req, res) =>
-    res.json({ records: await Model.find().sort({ updatedAt: -1 }).lean() }),
+    res.json({
+      records: await Model.find()
+        .select("-attachment.data")
+        .sort({ updatedAt: -1 })
+        .lean(),
+    }),
   ),
 );
+routes.post(
+  admin + "/file",
+  requireAdmin,
+  run(async (req, res) => {
+    const { reg, revision } = req.body || {};
+    const record =
+      typeof reg === "string" &&
+      Number.isSafeInteger(revision) &&
+      (await Model.findOne({ _id: normalize(reg), revision })
+        .select("attachment")
+        .lean());
+    if (!record?.attachment?.data)
+      return res
+        .status(404)
+        .json({ message: "Certificate changed. Refresh the list." });
+    res.json({ attachment: record.attachment });
+  }),
+);
+function checkedFile(f) {
+  if (
+    !f ||
+    typeof f.name !== "string" ||
+    !f.name ||
+    f.name.length > 180 ||
+    typeof f.data !== "string" ||
+    !f.data.length ||
+    f.data.length > 4194304
+  )
+    return;
+  const bytes = Buffer.from(f.data, "base64");
+  if (bytes.toString("base64") !== f.data) return;
+  const hex = bytes.subarray(0, 12).toString("hex");
+  const ext =
+    f.type === "application/pdf" &&
+    hex.startsWith("255044462d") &&
+    bytes.subarray(-4096).includes("%%EOF")
+      ? "pdf"
+      : f.type === "image/jpeg" && hex.startsWith("ffd8ff")
+        ? "jpg"
+        : f.type === "image/png" && hex.startsWith("89504e470d0a1a0a")
+          ? "png"
+          : f.type === "image/webp" &&
+              hex.startsWith("52494646") &&
+              hex.endsWith("57454250")
+            ? "webp"
+            : null;
+  if (!ext) return;
+  return {
+    name:
+      f.name
+        .replace(/[^a-zA-Z0-9 ._-]/g, "_")
+        .replace(/\.[^.]*$/, "")
+        .slice(0, 170) +
+      "." +
+      ext,
+    type: f.type,
+    data: f.data,
+  };
+}
 routes.post(
   admin,
   requireAdmin,
@@ -71,6 +136,17 @@ routes.post(
       );
     data.reg = normalize(data.reg);
     data.ratings = b.ratings;
+    if (b.attachment === null) data.attachment = null;
+    else if (b.attachment !== undefined) {
+      data.attachment = checkedFile(b.attachment);
+      if (!data.attachment)
+        return res
+          .status(400)
+          .json({
+            message:
+              "Invalid certificate. Upload PDF, JPG, PNG or WebP up to 3 MB.",
+          });
+    }
     for (let i = 0; i < 3; i++) {
       const message = validate(data, i);
       if (message) return res.status(400).json({ message });
@@ -125,15 +201,13 @@ routes.post(
       typeof reg === "string" &&
       reg.length <= 40 &&
       (await Model.findOne({ _id: normalize(reg), key, active: true })
-        .select([...fields, "ratings", "-_id"].join(" "))
+        .select([...fields, "ratings", "attachment", "-_id"].join(" "))
         .lean());
     if (!record)
-      return res
-        .status(404)
-        .json({
-          message:
-            "No active certificate matches this QR and registration number.",
-        });
+      return res.status(404).json({
+        message:
+          "No active certificate matches this QR and registration number.",
+      });
     res.json({ record });
   }),
 );
