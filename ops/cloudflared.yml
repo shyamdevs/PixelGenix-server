@@ -1,0 +1,9 @@
+# For a locally managed tunnel only. Replace the UUID and hostname.
+tunnel: YOUR-TUNNEL-UUID
+credentials-file: /etc/cloudflared/YOUR-TUNNEL-UUID.json
+ingress:
+  - hostname: api.example.com
+    service: http://127.0.0.1:8080
+    originRequest:
+      httpHostHeader: api.example.com
+  - service: http_status:404

@@ -20,7 +20,45 @@ check(
     env.JWT_SECRET !== env.ADMIN_ENCRYPTION_KEY,
   "Independent JWT secret length",
 );
-check(!!env.MONGODB_URI, "MongoDB setting present");
+function dbOK(uri) {
+  if (!/^mongodb(\+srv)?:\/\//i.test(uri || "")) return false;
+  const q = new URLSearchParams(uri.split("?")[1] || "");
+  let tls = uri.toLowerCase().startsWith("mongodb+srv://");
+  for (const [k, v] of q) {
+    const key = k.toLowerCase(),
+      value = v.toLowerCase();
+    if (["tls", "ssl"].includes(key)) {
+      if (value !== "true") return false;
+      tls = true;
+    }
+    if (
+      [
+        "tlsinsecure",
+        "tlsallowinvalidcertificates",
+        "tlsallowinvalidhostnames",
+      ].includes(key) &&
+      value !== "false"
+    )
+      return false;
+  }
+  return tls;
+}
+check(dbOK(env.MONGODB_URI), "MongoDB TLS URI with certificate verification");
+if (env.PG_TUNNEL === "1") {
+  check(
+    env.TRUST_PROXY === "loopback" &&
+      env.PG_BIND_HOST === "127.0.0.1" &&
+      env.PORT === "5000" &&
+      !env.VERCEL,
+    "Local Tunnel listener and proxy",
+  );
+  check(
+    env.STORAGE_PROVIDER === "vps" &&
+      env.VPS_STORAGE_DIR === "/var/lib/pixelgenix/media",
+    "Dedicated VPS media directory",
+  );
+  check(!env.ADMIN_GEO_PROXY, "Do not accept unverified geolocation headers");
+}
 check(
   env.CLIENT_ORIGIN?.split(",").every((o) => {
     try {

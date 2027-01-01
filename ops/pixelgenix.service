@@ -1,0 +1,35 @@
+[Unit]
+Description=PixelGenix Express API
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=pixelgenix
+Group=pixelgenix
+WorkingDirectory=/opt/pixelgenix/server
+EnvironmentFile=/etc/pixelgenix/api.env
+Environment=NODE_ENV=production
+ExecStartPre=/usr/bin/env node scripts/check-security.mjs
+ExecStart=/usr/bin/env node src/index.js
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/pixelgenix
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

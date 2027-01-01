@@ -3,6 +3,8 @@ on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "23 2 * * 1"
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,5 +20,6 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts --no-audit
-      - run: node --test test/controls.test.mjs test/session.test.mjs test/student.test.mjs
+      - run: node --test test/controls.test.mjs test/session.test.mjs test/student.test.mjs test/perimeter.test.mjs
       - run: npm audit --omit=dev --audit-level=high
+

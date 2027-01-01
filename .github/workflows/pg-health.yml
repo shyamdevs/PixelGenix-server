@@ -1,0 +1,22 @@
+name: PixelGenix API availability
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"
+permissions:
+  contents: read
+jobs:
+  availability:
+    if: vars.PG_HEALTH_ORIGIN != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      PG_HEALTH_ORIGIN: ${{ vars.PG_HEALTH_ORIGIN }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - run: node scripts/health-check.mjs
