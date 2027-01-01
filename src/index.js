@@ -1,11 +1,12 @@
+import {serveMedia} from "./storage.js";
 import credentialRoutes from "./credentialRoutes.js";
 import internRoutes from "./internRoutes.js";
 import "dotenv/config";
 import express from "express";
+import {headers, protect} from "./security.js";
 import cors from "cors";
 import compression from "compression";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+
 import { connectDatabase } from "./db.js";
 import authRoutes from "./routes/authRoutes.js";
 import homeRoutes from "./homeRoutes.js";
@@ -28,12 +29,14 @@ import userAdmin from "./routes/userAdmin.js";
 import courseAdmin from "./routes/courseAdmin.js";
 
 const app = express();
+app.disable("x-powered-by");
+app.use(headers);
 const PORT = Number(process.env.PORT || 5000);
-const uploads = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../uploads");
+
 app.use(compression({ threshold: 1024 })); // gzip/brotli-style compression: the menu / page / course JSON shrinks ~5-10x
 app.use(cors({ origin: process.env.CLIENT_ORIGIN?.split(",") || "http://localhost:3000", maxAge: 86400 })); // maxAge: browsers remember the preflight answer for a day
-app.use(express.json({ limit: "140mb" }));
-app.use("/uploads", express.static(uploads, { maxAge: "7d", immutable: true }));
+// Body limits are applied per route after database setup.
+serveMedia(app);
 // Health + root answer without the database (so the link always shows the status message, even while MongoDB connects).
 app.get("/", (_req, res) => res.json({ status :"true" }));
 app.get("/api/health", (_req, res) => res.json({ ok: true, service: "pixelgenix-api" }));
@@ -43,6 +46,7 @@ const ensureDb = () => (dbReady ||= connectDatabase()
   .then(() => syncCodePages().catch(error => console.error("[code-pages] sync failed:", error.message)))
   .catch(error => { dbReady = null; throw error; }));
 app.use(async (_req, _res, next) => { try { await ensureDb(); next(); } catch (error) { next(error); } });
+protect(app, express);
 app.use("/api/auth", authRoutes);
 app.use("/api/learn/auth", learnAuth);
 app.use("/api/learn/profile", profileRoutes);
@@ -50,7 +54,7 @@ app.use("/api/learn/templates", templateRoutes);
 app.use("/api/learn", libraryRoutes);
 app.use("/api/learn", learnRoutes);
 app.use("/api/admin/courses", courseAdmin);
-app.set("trust proxy", 1);
+app.set("trust proxy", process.env.VERCEL === "1" ? 1 : process.env.TRUST_PROXY === "loopback" ? "loopback" : false);
 app.use("/api", clickSoundRoutes);
 app.use("/api", publicMessages);
 app.use("/api", homeRoutes);
@@ -65,7 +69,10 @@ app.use("/api/assistant", assistant);
 app.use("/api/admin/users", userAdmin);
 app.use("/api/admin", adminRoutes);
 app.use((err, _req, res, _next) => {
-  console.error(err);
+  if (err.type === "entity.too.large") return res.status(413).json({ message: "Request too large." });
+  if (err.type === "entity.parse.failed") return res.status(400).json({ message: "Invalid JSON." });
+  if (err.type === "encoding.unsupported") return res.status(415).json({ message: "Unsupported encoding." });
+  console.error("[api]", err.name, err.code || "request failed");
   res.status(500).json({ message: "Something went wrong on the server." });
 });
 export default app; // Vercel runs the exported Express app (no app.listen there)

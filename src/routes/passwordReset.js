@@ -1,13 +1,13 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
-import { createHash, randomInt } from "node:crypto";
+import { randomUUID, createHash, randomInt } from "node:crypto";
 import { Student, PendingReset } from "../models/learning.js";
 import { mailReady, sendVerificationCode } from "../mailer.js";
 import { sign, read } from "./learnAuth.js";
 
 const router = Router();
 const CODE_MINUTES = 10, RESEND_SECONDS = 30, MAX_ATTEMPTS = 5;
-const devMode = !process.env.VERCEL && process.env.NODE_ENV !== "production";
+const devMode = !process.env.VERCEL && process.env.NODE_ENV === "development" && process.env.ALLOW_LOCAL_OTP === "1";
 const cleanEmail = value => String(value || "").trim().toLowerCase();
 const hashCode = (email, code) => createHash("sha256").update(`reset:${email}:${code}:${process.env.JWT_SECRET}`).digest("hex");
 const route = (path, handler) => router.post(path, (req, res, next) => handler(req, res, cleanEmail(req.body?.email)).catch(next));
@@ -22,7 +22,7 @@ route("/start", async (req, res, email) => {
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
   await PendingReset.findOneAndUpdate({ email }, { codeHash: hashCode(email, code), attempts: 0, lastSentAt: new Date(), expiresAt: new Date(Date.now() + CODE_MINUTES * 60_000) }, { upsert: true });
   if (mailReady()) await sendVerificationCode(email, code, "reset");
-  else console.log(`[reset] Code for ${email}: ${code}`);
+
   res.json({ ok: true, resendIn: RESEND_SECONDS, ...(!mailReady() ? { devCode: code } : {}) });
 });
 
@@ -33,19 +33,19 @@ route("/verify", async (req, res, email) => {
   if (pending.codeHash !== hashCode(email, String(req.body?.code || ""))) return res.status(400).json({ message: `Wrong code - ${MAX_ATTEMPTS - pending.attempts} tries left` });
   const user = await Student.findOne({ email });
   if (!user) return res.status(404).json({ message: "No account found with this email." });
-  await PendingReset.deleteOne({ email });
+  if (!(await PendingReset.findOneAndDelete({ _id: pending._id, codeHash: pending.codeHash }))) return res.status(400).json({ message: "Request a fresh code." });
   // "v" ties the proof to the old password, so it works only once
-  res.json({ proof: sign({ email, purpose: "password-reset", v: user.hash.slice(-12) }, "10m") });
+  res.json({ proof: sign({ email, purpose: "password-reset", sub: String(user._id), v: user.authVersion || null }, "10m") });
 });
 
 route("/reset", async (req, res, email) => {
   const password = String(req.body?.password || ""), proof = read(String(req.body?.proof || ""));
-  if (password.length < 8 || password.length > 72) return res.status(400).json({ message: "Password must be 8 to 72 characters." });
+  if (password.length < 8 || Buffer.byteLength(password) > 72) return res.status(400).json({ message: "Password must be at least 8 characters and at most 72 UTF-8 bytes." });
   const user = await Student.findOne({ email });
-  if (!user || proof?.purpose !== "password-reset" || proof.email !== email || proof.v !== user.hash.slice(-12))
+  if (!user || proof?.purpose !== "password-reset" || proof.email !== email || proof.sub !== String(user._id) || proof.v !== (user.authVersion || null))
     return res.status(403).json({ message: "This reset session has expired. Start again." });
-  user.hash = await bcrypt.hash(password, 10);
-  await user.save();
+  const changed = await Student.updateOne({ _id: user._id, email, hash: user.hash, authVersion: proof.v }, { $set: { hash: await bcrypt.hash(password, 10), authVersion: randomUUID() } });
+  if (!changed.modifiedCount) return res.status(403).json({ message: "Reset session expired. Start again." });
   res.json({ ok: true });
 });
 

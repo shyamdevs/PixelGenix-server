@@ -1,3 +1,4 @@
+import {readAvatar} from "../storage.js";
 import { Router } from "express";
 import { Student, Purchase, Video, TemplateSub } from "../models/learning.js";
 import { requireAdmin } from "../auth.js";
@@ -6,7 +7,7 @@ import { mailReady, sendAccountRecovered } from "../mailer.js";
 const router = Router();
 router.use(requireAdmin);
 const wrap = fn => (req, res, next) => fn(req, res).catch(next);
-const safe = "-hash";
+const safe = "-hash -authVersion";
 
 router.get("/", wrap(async (_req, res) => res.json(await Student.find().select(safe + " -photo -bio").sort({ _id: -1 }).lean())));
 router.get("/:id", wrap(async (req, res) => {
@@ -16,7 +17,7 @@ router.get("/:id", wrap(async (req, res) => {
   const videos = await Video.find({ _id: { $in: purchases.map(p => p.video) } }).select("title").lean();
   const packs = await TemplateSub.find({ student: req.params.id, paid: true }).sort({ _id: -1 }).lean();
   res.json({
-    user,
+    user:{...user,photo:await readAvatar(user.photo)},
     purchases: purchases.map(p => ({ ...p, title: videos.find(v => String(v._id) === p.video)?.title || "Removed video", date: p._id.getTimestamp() })),
     templatePacks: packs.map(p => ({ _id: p._id, orderId: p.orderId, title: `${p.planName} template pack`, amount: p.amount || 0, date: p._id.getTimestamp(), expiresAt: p.expiresAt, kind: "template" })),
   });

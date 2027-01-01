@@ -1,3 +1,4 @@
+import {videoOnDisk,sendVideo} from "../storage.js";
 import { Router } from "express";
 import { createHash, createHmac } from "node:crypto";
 import { ClassMenu, Course, Video, Purchase, Student } from "../models/learning.js";
@@ -6,7 +7,7 @@ const router = Router();
 const wrap = fn => (req, res, next) => fn(req, res).catch(next);
 const find = async id => ({ video: await Video.findById(id) });
 const owned = (studentId, video) => Purchase.findOne({ student: studentId, video, paid: true, expiresAt: { $gt: new Date() } });
-const ticket = video => sign({ video: String(video._id), role: "play" }, "30m");
+const ticket = (video,user) => sign({ ...(video.access === "paid" ? { sub: user.sub, version: user.version || null } : {}), video: String(video._id), role: "play" }, "30m");
 
 // Public catalogue lists: shared by every visitor, so the CDN can keep them for a short while (admin edits show up within ~30s).
 const publicList = (res, data) => { res.set("Cache-Control", "public, max-age=0, s-maxage=30, stale-while-revalidate=300"); res.json(data); };
@@ -17,9 +18,9 @@ router.post("/play/:id", wrap(async (req, res) => {
   const { video } = await find(req.params.id);
   if (!video) return res.status(404).json({ message: "Video not found." });
   const user = read((req.headers.authorization || "").slice(7));
-  if (video.access === "paid" && !(user?.role === "student" && await Student.exists({ _id: user.sub, blocked: { $ne: true }, deletedAt: null }) && await owned(user.sub, req.params.id)))
+  if (video.access === "paid" && !(user?.role === "student" && await Student.exists({ _id: user.sub, authVersion: user.version || null, blocked: { $ne: true }, deletedAt: null }) && await owned(user.sub, req.params.id)))
     return res.status(402).json({ message: "Buy this video to watch it." });
-  res.json({ ticket: ticket(video) });
+  res.json({ ticket: ticket(video,user) });
 }));
 router.get("/my", student, wrap(async (req, res) =>
   res.json(await Purchase.find({ student: req.student.sub, paid: true, expiresAt: { $gt: new Date() } }).select("video expiresAt").lean())));
@@ -57,6 +58,8 @@ router.get("/stream", wrap(async (req, res) => {
   if (data?.role !== "play" || (dest && dest !== "video")) return res.sendStatus(403);
   const { video } = await find(data.video);
   if (!video) return res.sendStatus(404);
+  if (video.access === "paid" && (!data.sub || !(await Student.exists({ _id: data.sub, authVersion: data.version || null, blocked: { $ne: true }, deletedAt: null })) || !(await owned(data.sub, data.video)))) return res.sendStatus(403);
+  if(videoOnDisk(video))return sendVideo(video,req,res);
   const path = `${video.publicId}.${video.format}`;
   const sig = createHash("sha1").update(path + process.env.CLOUDINARY_API_SECRET).digest("base64url").slice(0, 8);
   const start = Number(/bytes=(\d+)/.exec(req.headers.range || "")?.[1] || 0);

@@ -43,3 +43,7 @@ export async function sendAccountRecovered(to, name = "") {
       ${site ? `<p style="margin:0"><a href="${site}/account" style="display:inline-block;padding:12px 22px;background:#0B3D91;color:#fff;text-decoration:none;border-radius:10px;font-weight:700">Log in</a></p>` : ""}</div>`,
   });
 }
+
+export async function sendAdminAlert(to,text){
+ return getTransport().sendMail({from:process.env.MAIL_FROM||process.env.SMTP_USER,to,subject:"PixelGenix admin security notification",text})
+}

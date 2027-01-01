@@ -6,7 +6,7 @@ export const Video = model("Video", new Schema({ title: String, language: String
 export const ClassMenu = model("ClassMenu", new Schema({ label: String, order: { type: Number, default: 0 } }));
 export const Course = model("Course", new Schema({ name: String,
   category: { type: String, enum: ["it", "non-it"] }, languages: [String], page: Schema.Types.Mixed }));
-export const Student = model("Student", new Schema({ email: { type: String, unique: true }, hash: String,
+export const Student = model("Student", new Schema({ email: { type: String, unique: true }, hash: String, authVersion: String,
   name: String, avatarId: String, photo: String, phone: String, city: String, bio: String, website: String, gender: String,
   blocked: Boolean, deletedAt: Date, deleteReason: String }));
 export const Purchase = model("Purchase", new Schema({ student: String, video: String,

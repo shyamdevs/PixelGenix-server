@@ -1,14 +1,40 @@
 import { Router } from "express";
-import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
+import {
+  identify,
+  presence,
+  revoke,
+  browser,
+  login,
+  verify,
+  requireAdmin,
+  logout,
+  overview,
+  change,
+  confirm,
+  limit,
+} from "../security.js";
 const router = Router();
-router.post("/login", async (req, res) => {
-  const { email, password } = req.body || {};
-  const adminEmail = process.env.ADMIN_EMAIL || "admin@pixelgenix.local";
-  const adminPassword = process.env.ADMIN_PASSWORD || "ChangeMe123!";
-  const valid = email === adminEmail && typeof password === "string" && await bcrypt.compare(password, await bcrypt.hash(adminPassword, 10));
-  if (!valid) return res.status(401).json({ message: "Invalid email or password." });
-  const token = jwt.sign({ sub: adminEmail, role: "admin" }, process.env.JWT_SECRET || "local-development-secret-change-me", { expiresIn: "8h" });
-  res.json({ token, admin: { email: adminEmail } });
-});
+router.post("/login", browser, login);
+router.post("/status", limit("status", 90, 5), browser, (_req, res) =>
+  res.json({ ok: true }),
+);
+router.post("/verify", limit("verify", 20, 15), browser, verify);
+router.post("/logout", requireAdmin, logout);
+router.get("/security", requireAdmin, overview);
+router.post(
+  "/security",
+  requireAdmin,
+  limit("change", 12, 15),
+  browser,
+  change,
+);
+router.post(
+  "/confirm",
+  requireAdmin,
+  limit("confirm", 20, 15),
+  browser,
+  confirm,
+);
+router.post("/presence", requireAdmin, identify, presence);
+router.post("/revoke", requireAdmin, limit("revoke", 30, 15), revoke);
 export default router;

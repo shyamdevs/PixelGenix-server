@@ -1,3 +1,4 @@
+import {useDisk} from "../storage.js";
 import { Router } from "express";
 import { createHash, randomUUID } from "node:crypto";
 import { requireAdmin } from "../auth.js";
@@ -6,6 +7,7 @@ const router = Router();
 router.use(requireAdmin);
 const wrap = fn => (req, res, next) => fn(req, res).catch(next);
 router.post("/sign", (_req, res) => {
+  if(useDisk)return res.json({mode:"vps"});
   const { CLOUDINARY_CLOUD_NAME: name, CLOUDINARY_API_KEY: key, CLOUDINARY_API_SECRET: secret } = process.env;
   if (!name || !key || !secret) return res.status(503).json({ message: "Add the Cloudinary keys first." });
   const fields = { folder: "courses", public_id: randomUUID(), timestamp: Math.floor(Date.now() / 1000), type: "authenticated" };

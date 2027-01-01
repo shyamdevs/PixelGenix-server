@@ -54,7 +54,7 @@ router.post("/chat", async (req, res, next) => {
     if (!messages.length) return res.status(400).json({ message: "Type a message." });
     if (!process.env.GEMINI_API_KEY) return res.status(503).json({ message: "The assistant is not set up yet." });
     const session = read((req.headers.authorization || "").slice(7)); // optional: a signed-in student gets their own data, a guest gets none
-    const mine = session?.role === "student" ? await userContext(session.sub).catch(() => "") : "";
+    const mine = session?.role === "student" && await Student.exists({ _id: session.sub, authVersion: session.version || null, blocked: { $ne: true }, deletedAt: null }) ? await userContext(session.sub).catch(() => "") : "";
     const system = `${RULES}\n\nKNOWLEDGE (everything visitors can see on the website)\n${await siteKnowledge()}\n\n${mine || "THE PERSON IS NOT SIGNED IN: you know nothing about their account."}`;
     const body = JSON.stringify({ systemInstruction: { parts: [{ text: system }] },
       contents: messages.map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
@@ -83,7 +83,7 @@ router.post("/handoff", async (req, res, next) => {
     const session = read((req.headers.authorization || "").slice(7));
     if (session?.role === "student") {
       // Signed-in user: name, email and phone come from the account, never from the request body.
-      const u = await Student.findOne({ _id: session.sub, blocked: { $ne: true }, deletedAt: null });
+      const u = await Student.findOne({ _id: session.sub, authVersion: session.version || null, blocked: { $ne: true }, deletedAt: null });
       if (!u) return res.status(401).json({ message: "Please sign in again." });
       name = u.name || ""; email = u.email || "";
       phone = u.phone || "";

@@ -1,3 +1,8 @@
+import {
+  saveDocuments,
+  readDocuments,
+  discardNewDocuments,
+} from "./storage.js";
 import { status, allowed, wrong } from "./attempts.js";
 import { Router } from "express";
 import mongoose from "mongoose";
@@ -80,6 +85,7 @@ routes.post(
       (await Model.findOne({ _id: registration(reg), revision })
         .select("attachment photo")
         .lean());
+    if (record) await readDocuments(record);
     if (!record?.attachment?.data && !record?.photo?.data)
       return res
         .status(404)
@@ -170,6 +176,12 @@ routes.post(
       const message = validate(data, i);
       if (message) return res.status(400).json({ message });
     }
+    if (
+      b.revision !== undefined &&
+      (!Number.isSafeInteger(b.revision) || typeof b.active !== "boolean")
+    )
+      return res.status(400).json({ message: "Invalid version." });
+    await saveDocuments(data);
     if (b.revision === undefined) {
       const record = await Model.create({
         ...data,
@@ -177,21 +189,25 @@ routes.post(
         key: randomBytes(24).toString("hex"),
         active: true,
         revision: 1,
+      }).catch(async (err) => {
+        if (err.code === 11000) await discardNewDocuments(data);
+        throw err;
       });
-      return res.status(201).json({ record });
+      return res.status(201).json({ record: await readDocuments(record) });
     }
-    if (!Number.isSafeInteger(b.revision) || typeof b.active !== "boolean")
-      return res.status(400).json({ message: "Invalid version." });
+
     const record = await Model.findOneAndUpdate(
       { _id: data.reg, revision: b.revision },
       { $set: { ...data, active: b.active }, $inc: { revision: 1 } },
       { new: true },
     );
-    if (!record)
+    if (!record) {
+      await discardNewDocuments(data);
       return res
         .status(409)
         .json({ message: "Record changed. Refresh before editing." });
-    res.json({ record });
+    }
+    res.json({ record: await readDocuments(record) });
   }),
 );
 routes.post("/intern-credentials/status", run(status));
@@ -224,11 +240,9 @@ routes.post(
       !reg.trim() ||
       reg.length > 40
     )
-      return res
-        .status(400)
-        .json({
-          message: "Scan your certificate and enter a registration number.",
-        });
+      return res.status(400).json({
+        message: "Scan your certificate and enter a registration number.",
+      });
     const record = await Model.findOne({
       _id: registration(reg),
       key,
@@ -238,15 +252,13 @@ routes.post(
       .lean();
     if (!record || record.reg !== registration(reg)) {
       if (!(await Model.exists({ key, active: true })))
-        return res
-          .status(404)
-          .json({
-            message: "This QR code is not active. Please contact PixelGenix.",
-          });
+        return res.status(404).json({
+          message: "This QR code is not active. Please contact PixelGenix.",
+        });
       return wrong(id, res);
     }
     if (!(await allowed(req, res))) return;
-    res.json({ record });
+    res.json({ record: await readDocuments(record) });
   }),
 );
 export default routes;
