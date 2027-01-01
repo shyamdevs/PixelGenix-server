@@ -1,6 +1,7 @@
+import {newOrder,verifyCheckout} from "../payments.js";
 import {videoOnDisk,sendVideo} from "../storage.js";
 import { Router } from "express";
-import { createHash, createHmac } from "node:crypto";
+import { createHash } from "node:crypto";
 import { ClassMenu, Course, Video, Purchase, Student } from "../models/learning.js";
 import { student, sign, read } from "./learnAuth.js";
 const router = Router();
@@ -29,24 +30,14 @@ router.post("/order/:id", student, wrap(async (req, res) => {
   const { RAZORPAY_KEY_ID: key, RAZORPAY_KEY_SECRET: secret } = process.env;
   if (video?.access !== "paid") return res.status(404).json({ message: "Paid video not found." });
   if (!key || !secret) return res.status(503).json({ message: "Payments are not set up yet." });
-  const reply = await fetch("https://api.razorpay.com/v1/orders", { method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString("base64")}` },
-    body: JSON.stringify({ amount: Math.round(video.price * 100), currency: "INR" }) });
-  const order = await reply.json();
-  if (!reply.ok) return res.status(502).json({ message: "Could not start the payment." });
-  await Purchase.create({ student: req.student.sub, video: req.params.id, orderId: order.id, paid: false, amount: video.price });
+  const order = await newOrder(res,video.price,video.accessDays);
+  if (!order) return;
+  await Purchase.create({ student: req.student.sub, video: req.params.id, orderId: order.id, paid: false, amount: video.price, days: video.accessDays });
   res.json({ key, order_id: order.id, amount: order.amount });
 }));
 router.post("/verify", student, wrap(async (req, res) => {
-  const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body || {};
-  const expected = createHmac("sha256", process.env.RAZORPAY_KEY_SECRET).update(`${orderId}|${paymentId}`).digest("hex");
-  const purchase = expected === signature && await Purchase.findOne({ orderId: String(orderId), student: req.student.sub });
-  if (!purchase) return res.status(400).json({ message: "Payment could not be verified." });
-  if (!purchase.paid) {
-    const { video } = await find(purchase.video);
-    Object.assign(purchase, { paid: true, expiresAt: new Date(Date.now() + video.accessDays * 864e5) });
-    await purchase.save();
-  }
+  const purchase = await verifyCheckout(Purchase,req,res);
+  if (!purchase) return;
   // the bill, so the site can type it out right after the payment succeeds
   const { video: bought } = await find(purchase.video);
   res.json({ expiresAt: purchase.expiresAt, payment: { id: String(purchase._id), orderId: purchase.orderId, date: purchase._id.getTimestamp(), expiresAt: purchase.expiresAt, title: bought?.title || "Video", amount: purchase.amount ?? bought?.price ?? 0 } });
@@ -70,3 +61,4 @@ router.get("/stream", wrap(async (req, res) => {
     "Accept-Ranges": "bytes", "Cache-Control": "no-store" }).send(Buffer.from(await part.arrayBuffer()));
 }));
 export default router;
+

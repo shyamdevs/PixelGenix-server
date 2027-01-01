@@ -9,8 +9,8 @@ export const Course = model("Course", new Schema({ name: String,
 export const Student = model("Student", new Schema({ email: { type: String, unique: true }, hash: String, authVersion: String,
   name: String, avatarId: String, photo: String, phone: String, city: String, bio: String, website: String, gender: String,
   blocked: Boolean, deletedAt: Date, deleteReason: String }));
-export const Purchase = model("Purchase", new Schema({ student: String, video: String,
-  orderId: { type: String, unique: true }, paid: Boolean, expiresAt: Date, amount: Number }));
+export const Purchase = model("Purchase", new Schema({ student: String, video: String, days: Number,
+  orderId: { type: String, unique: true }, paymentId: String, paidAt: Date, eventId: String, paid: Boolean, expiresAt: Date, amount: Number }));
 // Email codes for new sign-ups. One row per email; MongoDB removes it by itself once expiresAt has passed.
 const pending = new Schema({ email: { type: String, unique: true }, codeHash: String, attempts: { type: Number, default: 0 },
   lastSentAt: Date, expiresAt: { type: Date, index: { expires: 0 } } });
@@ -25,7 +25,7 @@ export const ChatHistory = model("ChatHistory", new Schema({ student: { type: St
 
 // Template plans bought through Razorpay. A plan is "active" while paid and before expiresAt.
 export const TemplateSub = model("TemplateSub", new Schema({ student: String, planId: String, planName: String, amount: Number,
-  orderId: { type: String, unique: true }, paid: Boolean, days: { type: Number, default: 30 }, downloadLimit: { type: Number, default: 0 },
+  orderId: { type: String, unique: true }, paymentId: String, paidAt: Date, eventId: String, paid: Boolean, days: { type: Number, default: 30 }, downloadLimit: { type: Number, default: 0 },
   startsAt: Date, expiresAt: Date }));
 
 // Templates a student has taken with a plan: they are listed in Profile > Templates, in one folder per template menu (e.g. "Static").
@@ -35,3 +35,4 @@ export const TemplateOwn = model("TemplateOwn", own);
 
 // A class video the student saved for offline watching (written by GET /api/learn/offline/:id). Lets the assistant say which classes they downloaded.
 export const ClassDownload = model("ClassDownload", new Schema({ student: String, video: String, count: { type: Number, default: 0 }, last: Date }).index({ student: 1, video: 1 }, { unique: true }));
+

@@ -1,0 +1,17 @@
+[Unit]
+Description=PixelGenix encrypted database backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=pgbackup
+EnvironmentFile=/etc/pixelgenix/backup.env
+ExecStart=/bin/bash /opt/pixelgenix/pg-backup.sh backup
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/pgbackup
+TimeoutStartSec=3h

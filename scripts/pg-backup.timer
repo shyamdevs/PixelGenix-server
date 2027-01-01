@@ -1,0 +1,8 @@
+[Unit]
+Description=Daily PixelGenix database backup
+[Timer]
+OnCalendar=*-*-* 02:00:00 UTC
+Persistent=true
+RandomizedDelaySec=5min
+[Install]
+WantedBy=timers.target

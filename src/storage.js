@@ -1,3 +1,4 @@
+import {scan,checkSpace,mediaSignature} from "./guardrails.js";
 import "dotenv/config";
 import fs from "node:fs/promises";
 import { createWriteStream, createReadStream } from "node:fs";
@@ -82,16 +83,21 @@ function privateFile(key) {
 async function put(bytes) {
   const key = randomUUID();
   await fs.mkdir(privateDir, { recursive: true, mode: 0o700 });
-  await fs.writeFile(privateFile(key), bytes, { flag: "wx", mode: 0o600 });
+  await checkSpace(privateDir,bytes.length)
+  const file=privateFile(key)
+  await fs.writeFile(file,bytes,{flag:"wx",mode:0o600})
+  try{await scan(file)}catch(e){await fs.unlink(file).catch(()=>{});throw e}
   return pre + key;
 }
 async function get(value) {
   return fs.readFile(privateFile(value.slice(pre.length)));
 }
 export async function saveAvatar(value) {
+  const [header, data] = String(value).split(",")
+  const bytes=Buffer.from(data||"","base64")
+  if(!mediaSignature(header.slice(5,-7),bytes.subarray(0,128))||bytes.toString("base64")!==data)throw Object.assign(Error("Photo format"),{code:"PG_MEDIA"})
   if (!useDisk) return value;
-  const [header, data] = value.split(",");
-  return header + "," + (await put(Buffer.from(data, "base64")));
+  return header + "," + (await put(bytes));
 }
 export async function readAvatar(value) {
   if (typeof value !== "string" || !value.includes("," + pre)) return value;
@@ -187,15 +193,16 @@ export function diskUpload(extensions, validSignature, maxMB, course = false) {
     try {
       await fs.mkdir(privateDir, { recursive: true, mode: 0o700 });
       if (!course) await fs.mkdir(publicDir, { recursive: true, mode: 0o700 });
+      await checkSpace(privateDir,size);
       const meter = new Transform({
         transform(chunk, _, done) {
           received += chunk.length;
           if (received > limit || received > size)
             return done(Error("Upload overflow"));
-          if (header.length < 32)
+          if (header.length < 128)
             header = Buffer.concat([
               header,
-              chunk.subarray(0, 32 - header.length),
+              chunk.subarray(0, 128 - header.length),
             ]);
           done(null, chunk);
         },
@@ -207,6 +214,7 @@ export function diskUpload(extensions, validSignature, maxMB, course = false) {
       );
       if (received !== size || !validSignature(type, header))
         return res.status(415).json({ message: "Invalid media file." });
+      await scan(tmp);
       await fs.rename(
         tmp,
         course ? privateFile(key) : path.join(publicDir, name),
@@ -228,3 +236,4 @@ export function diskUpload(extensions, validSignature, maxMB, course = false) {
     }
   };
 }
+

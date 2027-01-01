@@ -1,5 +1,5 @@
+import {newOrder,verifyCheckout} from "../payments.js";
 import { Router } from "express";
-import { createHmac } from "node:crypto";
 import { TemplateSub, TemplateOwn } from "../models/learning.js";
 import { readMenu } from "../store.js";
 import { student } from "./learnAuth.js";
@@ -43,26 +43,16 @@ router.post("/order/:planId", wrap(async (req, res) => {
   if (!key || !secret) return res.status(503).json({ message: "Payments are not set up yet." });
   const current = await activePlan(req.student.sub);
   if (current?.planId === plan.id) return res.status(409).json({ message: `You already have the ${plan.name} plan.` });
-  const reply = await fetch("https://api.razorpay.com/v1/orders", { method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString("base64")}` },
-    body: JSON.stringify({ amount: Math.round(amount * 100), currency: "INR" }) });
-  const order = await reply.json();
-  if (!reply.ok) return res.status(502).json({ message: "Could not start the payment." });
+  const order = await newOrder(res,amount,planDays(plan));
+  if (!order) return;
   await TemplateSub.create({ student: req.student.sub, planId: plan.id, planName: plan.name, amount, orderId: order.id, paid: false, days: planDays(plan), downloadLimit: planLimit(plan) });
   res.json({ key, order_id: order.id, amount: order.amount });
 }));
 
 // Razorpay finished: check the signature and switch the plan on.
 router.post("/verify", wrap(async (req, res) => {
-  const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body || {};
-  const expected = createHmac("sha256", process.env.RAZORPAY_KEY_SECRET || "").update(`${orderId}|${paymentId}`).digest("hex");
-  const sub = expected === signature && await TemplateSub.findOne({ orderId: String(orderId), student: req.student.sub });
-  if (!sub) return res.status(400).json({ message: "Payment could not be verified." });
-  if (!sub.paid) {
-    const now = new Date();
-    Object.assign(sub, { paid: true, startsAt: now, expiresAt: new Date(now.getTime() + sub.days * 864e5) });
-    await sub.save();
-  }
+  const sub = await verifyCheckout(TemplateSub,req,res);
+  if (!sub) return;
   res.json({ subscription: await planInfo(sub), payment: { id: String(sub._id), orderId: sub.orderId, date: sub._id.getTimestamp(), expiresAt: sub.expiresAt, title: `${sub.planName} template pack`, amount: sub.amount, kind: "template" } });
 }));
 
@@ -94,3 +84,4 @@ router.get("/download/:id", wrap(async (req, res) => {
   res.json({ url });
 }));
 export default router;
+

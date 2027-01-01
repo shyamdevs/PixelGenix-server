@@ -1,3 +1,4 @@
+import { requestShape, credentials } from "./guardrails.js";
 import {
   createHash,
   createHmac,
@@ -17,6 +18,7 @@ const schema = new mongoose.Schema(
   { versionKey: false },
 );
 schema.index({ expires: 1 }, { expireAfterSeconds: 0 });
+schema.index({ kind: 1, created: -1 });
 const Records =
   mongoose.models.PgAccess || mongoose.model("PgAccess", schema, "pg_access");
 const reject = (res, status, message) => res.status(status).json({ message });
@@ -47,15 +49,16 @@ export function totp(secret, counter) {
     (mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1000000,
   ).padStart(6, "0");
 }
-export function limit(group, max, minutes) {
+export function limit(
+  group,
+  max,
+  minutes,
+  bucket = (req) => req.ip || req.socket.remoteAddress || "unknown",
+) {
   return async (req, res, next) => {
     const now = Date.now(),
       until = new Date(now + minutes * minute);
-    const id =
-      "limit:" +
-      group +
-      ":" +
-      sha(req.ip || req.socket.remoteAddress || "unknown");
+    const id = "limit:" + group + ":" + sha(bucket(req));
     const expired = {
       $lte: [{ $ifNull: ["$expires", new Date(0)] }, new Date(now)],
     };
@@ -228,7 +231,22 @@ async function wrong(req, res, message = "Wrong code", field) {
     ],
     { upsert: true, returnDocument: "after", includeResultMetadata: false },
   );
-  if (r.count >= 5) return locked(res, r.expires);
+  await audit(
+    req,
+    r.count >= 5
+      ? "Browser locked for 24 hours"
+      : req.body?.otp !== undefined
+        ? "Verification failed"
+        : "Password check failed",
+    true,
+  );
+  if (r.count >= 5) {
+    await warnOnce(
+      "locked",
+      "Five failed checks triggered a 24-hour browser lock.",
+    );
+    return locked(res, r.expires);
+  }
   return res
     .status(field || message === "Incorrect email or password." ? 401 : 403)
     .json({ field, message, remaining: 5 - r.count });
@@ -257,6 +275,7 @@ export const login = safe(async (req, res) => {
   const challenge = id();
   await db.insertOne({
     _id: "challenge:" + sha(challenge),
+    agentHash: sha(agentFor(req)),
     binding: binding(a),
     guard: req.guard,
     expires: new Date(Date.now() + 5 * minute),
@@ -382,11 +401,73 @@ async function alertOwner(a, text) {
     console.warn("Admin notification delivery failed");
   }
 }
+// Keep secrets, raw request bodies, session IDs and login identifiers out of activity.
+async function audit(req, label, warning = false) {
+  try {
+    const { ip, location } = context(req);
+    await db.insertOne({
+      _id: "audit:" + id(),
+      kind: "activity",
+      created: new Date(),
+      expires: new Date(Date.now() + 30 * day),
+      label,
+      warning,
+      privateContext: seal(JSON.stringify({ ip, location })),
+    });
+  } catch {
+    console.warn("Admin activity write unavailable");
+  }
+}
+function unpack(row) {
+  if (!row.privateContext) return row.details || {};
+  try {
+    return JSON.parse(open(row.privateContext));
+  } catch {
+    return {};
+  }
+}
+async function warnOnce(type, message) {
+  if (process.env.ADMIN_LOGIN_ALERTS !== "true" || !mailReady()) return;
+  try {
+    await db.insertOne({
+      _id: "notice:" + type + ":" + Math.floor(Date.now() / (30 * minute)),
+      expires: new Date(Date.now() + day),
+    });
+    await alertOwner(
+      await account(),
+      message + " " + new Date().toISOString() + ". Review Account security.",
+    );
+  } catch (e) {
+    if (e.code !== 11000) console.warn("Security notice unavailable");
+  }
+}
+async function recentActivity() {
+  try {
+    const rows = await db
+      .find({ kind: "activity", expires: active() })
+      .sort({ created: -1 })
+      .limit(30)
+      .toArray();
+    return rows.map((row) => {
+      const { ip, location } = unpack(row);
+      return {
+        at: row.created,
+        label: row.label,
+        warning: row.warning,
+        ip,
+        location,
+      };
+    });
+  } catch {
+    return null;
+  }
+}
 export const verify = safe(async (req, res) => {
   const c = req.body.challenge;
   const a = await account();
   const filter = {
     _id: "challenge:" + sha(typeof c === "string" ? c : ""),
+    agentHash: sha(agentFor(req)),
     binding: binding(a),
     guard: req.guard,
     expires: active(),
@@ -400,6 +481,14 @@ export const verify = safe(async (req, res) => {
   if (!(await db.deleteOne({ ...filter, expires: active() })).deletedCount)
     return expired();
   const details = context(req);
+  const trustedId =
+    "seen:" + sha(req.guard + ":" + agentFor(req) + ":" + binding(a));
+  const known = await db.findOne({ _id: trustedId, expires: active() });
+  await db.updateOne(
+    { _id: trustedId },
+    { $set: { expires: new Date(Date.now() + 30 * day) } },
+    { upsert: true },
+  );
   const token = id(),
     expires = new Date(Date.now() + ttl);
   await db.insertOne({
@@ -408,17 +497,23 @@ export const verify = safe(async (req, res) => {
     binding: binding(a),
     expires,
     created: new Date(),
-    agent: agentFor(req),
+    agentHash: sha(agentFor(req)),
     lastSeen: new Date(),
     publicId: id(),
-    details,
+    privateContext: seal(JSON.stringify({ ...details, agent: agentFor(req) })),
     method: req.body.otp.length === 24 ? "Recovery code" : "Authenticator",
     guard: req.guard,
   });
+  await audit(
+    req,
+    (known ? "Sign-in" : "New browser sign-in") +
+      (req.body.otp.length === 24 ? " with recovery code" : ""),
+    !known || req.body.otp.length === 24,
+  );
   await alertOwner(
     a,
     [
-      "Successful admin sign-in",
+      known ? "Successful admin sign-in" : "Sign-in from an unfamiliar browser",
       new Date().toISOString(),
       "IP " + (details.ip || "unavailable"),
       "Approximate area " + (details.location || "unavailable"),
@@ -436,22 +531,42 @@ export const requireAdmin = safe(async (req, res, next) => {
     return reject(res, 401, "Please sign in.");
   const a = await account(),
     sid = "session:" + sha(raw.slice(7));
-  if (
-    !(await db.findOne({
-      _id: sid,
-      binding: binding(a),
-      expires: active(),
-      lastSeen: recent(),
-      agent: agentFor(req),
-    }))
-  )
-    return reject(res, 401, "Session expired. Sign in again.");
-  req[authenticated] = { sid, a };
+  const row = await db.findOne({
+    _id: sid,
+    kind: "session",
+    binding: binding(a),
+    expires: active(),
+    lastSeen: recent(),
+  });
+  if (!row) return reject(res, 401, "Session expired. Sign in again.");
+  const mismatch = row.agentHash !== sha(agentFor(req));
+  const changedIP =
+    process.env.ADMIN_STRICT_IP === "true" &&
+    (!context(req).ip || unpack(row).ip !== context(req).ip);
+  if (mismatch || changedIP) {
+    const removed = await db.deleteOne({ _id: sid });
+    if (removed.deletedCount) {
+      await audit(
+        req,
+        mismatch
+          ? "Session closed after browser change"
+          : "Session closed after IP change",
+        true,
+      );
+      await warnOnce(
+        "session",
+        "An admin session was revoked after a browser or network change.",
+      );
+    }
+    return reject(res, 401, "Session closed. Sign in again.");
+  }
+  req[authenticated] = { sid, a, guard: row.guard };
   req.admin = { sub: a.email, role: "admin" };
   next();
 });
 export const logout = safe(async (req, res) => {
   await db.deleteOne({ _id: req[authenticated].sid });
+  await audit(req, "Signed out");
   res.json({ ok: true });
 });
 export const overview = safe(async (req, res) => {
@@ -468,27 +583,20 @@ export const overview = safe(async (req, res) => {
   res.json({
     email: a.email,
     remaining: a.recovery.length,
-    sessions: rows.map(
-      ({
-        _id,
-        created,
-        agent,
-        expires,
-        publicId,
+    activity: await recentActivity(),
+    sessions: rows.map((row) => {
+      const { agent, ...details } = unpack(row);
+      return {
+        publicId: row.publicId,
         details,
-        method,
-        lastSeen,
-      }) => ({
-        publicId,
-        details,
-        method,
-        lastSeen,
-        current: _id === sid,
-        created,
-        agent,
-        expires,
-      }),
-    ),
+        method: row.method,
+        lastSeen: row.lastSeen,
+        current: row._id === sid,
+        created: row.created,
+        agent: agent || "Browser",
+        expires: row.expires,
+      };
+    }),
   });
 });
 export const presence = safe(async (req, res) => {
@@ -522,15 +630,28 @@ export const revoke = safe(async (req, res) => {
   if (!row || row._id === sid)
     return reject(res, 400, "Select another active session.");
   await db.deleteOne({ _id: row._id, binding: binding(a) });
+  await audit(req, "Remote session revoked");
   res.json({ ok: true });
 });
-async function rotate(a, changes, res, reply = {}) {
+async function rotate(req, a, changes, res, reply = {}) {
   const r = await db.updateOne(
     { _id: "owner", version: a.version },
     { $set: { ...changes, version: id() } },
   );
   if (!r.modifiedCount)
     return reject(res, 401, "Session changed. Please sign in again.");
+  await audit(
+    req,
+    changes.hash
+      ? "Password changed"
+      : changes.secret
+        ? "Authenticator replaced"
+        : changes.email
+          ? "Email changed"
+          : changes.recovery
+            ? "Recovery codes regenerated"
+            : "All sessions revoked",
+  );
   await alertOwner(
     a,
     "Admin security settings or sessions changed at " +
@@ -540,6 +661,8 @@ async function rotate(a, changes, res, reply = {}) {
   res.json({ signOut: true, ...reply });
 }
 export const change = safe(async (req, res) => {
+  if (req.guard !== req[authenticated].guard)
+    return reject(res, 403, "Sign in again on this browser.");
   const { a, sid } = req[authenticated];
   const { action, password, value } = req.body;
   if (
@@ -573,15 +696,15 @@ export const change = safe(async (req, res) => {
     action === "password" ? value : null,
   );
   if (res.headersSent) return;
-  if (!proof) return reject(res, 403, "Incorrect current password.");
+  if (!proof) return wrong(req, res, "Incorrect current password.");
   if (!(await factor(req, res, a))) return;
-  if (action === "password") return rotate(a, { hash: proof }, res);
-  if (action === "logoutAll") return rotate(a, {}, res);
+  if (action === "password") return rotate(req, a, { hash: proof }, res);
+  if (action === "logoutAll") return rotate(req, a, {}, res);
   if (action === "recovery") {
     const codes = Array.from({ length: 10 }, () =>
       randomBytes(12).toString("hex"),
     );
-    return rotate(a, { recovery: codes.map(sha) }, res, { codes });
+    return rotate(req, a, { recovery: codes.map(sha) }, res, { codes });
   }
   const pending = id(),
     entry = {
@@ -616,6 +739,8 @@ export const change = safe(async (req, res) => {
   res.json({ pending, uri });
 });
 export const confirm = safe(async (req, res) => {
+  if (req.guard !== req[authenticated].guard)
+    return reject(res, 403, "Sign in again on this browser.");
   const { a, sid } = req[authenticated],
     { pending, code } = req.body;
   if (
@@ -646,15 +771,18 @@ export const confirm = safe(async (req, res) => {
           .digest(),
       )
     : await consume(open(p.secret), code);
-  if (valid !== true)
+  if (valid !== true) {
+    await audit(req, "Account change verification failed", true);
     return reject(
       res,
       403,
       "Incorrect code. " + (5 - p.count) + " attempts left.",
     );
+  }
   if (!(await db.deleteOne({ _id: p._id, expires: active() })).deletedCount)
     return reject(res, 400, "Verification expired.");
   return rotate(
+    req,
     a,
     email ? { email: p.email } : { secret: p.secret, recovery: [] },
     res,
@@ -676,6 +804,32 @@ export function headers(req, res, next) {
 }
 export function protect(app, express) {
   app.use("/api/admin", requireAdmin);
+  app.post(
+    ["/api/learn/order/:id", "/api/learn/templates/order/:id"],
+    limit("checkout", 30, 10),
+  );
+  app.post(
+    ["/api/learn/verify", "/api/learn/templates/verify"],
+    limit("payment-confirmations", 60, 10),
+    express.json({ limit: "12kb", inflate: false }),
+  );
+  app.post(
+    ["/api/admin/uploads/sign", "/api/admin/courses/sign"],
+    limit("media-sign", 120, 10),
+  );
+  app.post(
+    ["/api/admin/uploads/file", "/api/admin/uploads/class"],
+    limit("disk-writes", 120, 10),
+    (req, res, next) =>
+      req.is("application/json")
+        ? reject(res, 415, "Send binary media.")
+        : next(),
+  );
+  app.use("/api/admin/design-ai", limit("design", 20, 10));
+  app.post(
+    "/api/intern-credentials/verify",
+    express.json({ limit: "8kb", inflate: false }),
+  );
   app.post(
     "/api/admin/uploads/sign",
     express.json({ limit: "8kb", inflate: false }),
@@ -716,4 +870,6 @@ export function protect(app, express) {
   app.use("/api/admin", express.json({ limit: "16mb", inflate: false }));
   app.use("/api/auth", express.json({ limit: "8kb", inflate: false }));
   app.use(express.json({ limit: "1mb", inflate: false }));
+  app.use("/api", requestShape);
+  app.use(["/api/auth", "/api/learn/auth", "/api/learn/profile"], credentials);
 }

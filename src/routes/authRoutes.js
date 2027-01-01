@@ -14,11 +14,23 @@ import {
   limit,
 } from "../security.js";
 const router = Router();
-router.post("/login", browser, login);
+// Cap distributed attempts for this administrator, independent of device and IP.
+router.post(
+  "/login",
+  browser,
+  limit("admin-total", 60, 5, () => "owner"),
+  login,
+);
 router.post("/status", limit("status", 90, 5), browser, (_req, res) =>
   res.json({ ok: true }),
 );
-router.post("/verify", limit("verify", 20, 15), browser, verify);
+router.post(
+  "/verify",
+  limit("verify", 20, 15),
+  browser,
+  limit("factor-total", 60, 5, () => "owner"),
+  verify,
+);
 router.post("/logout", requireAdmin, logout);
 router.get("/security", requireAdmin, overview);
 router.post(

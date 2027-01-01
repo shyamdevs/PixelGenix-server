@@ -8,6 +8,7 @@ import { Router } from "express";
 import mongoose from "mongoose";
 import { randomBytes, createHash } from "node:crypto";
 import { requireAdmin } from "./auth.js";
+import { limit } from "./security.js";
 import {
   details,
   notes,
@@ -210,7 +211,11 @@ routes.post(
     res.json({ record: await readDocuments(record) });
   }),
 );
-routes.post("/intern-credentials/status", run(status));
+routes.post(
+  "/intern-credentials/status",
+  limit("certificate-status", 90, 5),
+  run(status),
+);
 routes.post(
   "/intern-credentials/verify",
   run(async (req, res) => {
@@ -251,10 +256,6 @@ routes.post(
       .select([...fields, "ratings", "attachment", "photo", "-_id"].join(" "))
       .lean();
     if (!record || record.reg !== registration(reg)) {
-      if (!(await Model.exists({ key, active: true })))
-        return res.status(404).json({
-          message: "This QR code is not active. Please contact PixelGenix.",
-        });
       return wrong(id, res);
     }
     if (!(await allowed(req, res))) return;

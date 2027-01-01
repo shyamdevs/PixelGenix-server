@@ -9,17 +9,7 @@ const router = Router();
 router.use(requireAdmin);
 const uploadDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../uploads");
 const extensions = { "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "image/gif": ".gif", "video/mp4": ".mp4", "video/webm": ".webm", "audio/mpeg": ".mp3", "audio/wav": ".wav", "audio/ogg": ".ogg" };
-function validSignature(type, data) {
-  if (type === "image/jpeg") return data.subarray(0, 3).equals(Buffer.from([255, 216, 255]));
-  if (type === "image/png") return data.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"));
-  if (type === "image/webp") return data.toString("ascii", 0, 4) === "RIFF" && data.toString("ascii", 8, 12) === "WEBP";
-  if (type === "image/gif") return ["GIF87a", "GIF89a"].includes(data.toString("ascii", 0, 6));
-  if (type === "video/mp4") return data.toString("ascii", 4, 8) === "ftyp";
-  if (type === "audio/mpeg") return data.toString("ascii", 0, 3) === "ID3" || (data[0] === 0xff && (data[1] & 0xe0) === 0xe0);
-  if (type === "audio/wav") return data.toString("ascii", 0, 4) === "RIFF" && data.toString("ascii", 8, 12) === "WAVE";
-  if (type === "audio/ogg") return data.toString("ascii", 0, 4) === "OggS";
-  return data.subarray(0, 4).equals(Buffer.from("1a45dfa3", "hex"));
-}
+import {mediaSignature as validSignature} from "../guardrails.js";
 // Cloudinary storage: used automatically when CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET are set in .env.
 // (Signed upload straight from the server through Cloudinary's REST API, so no extra npm package is needed.)
 const cloud = () => {
@@ -50,9 +40,9 @@ const MAX_MB = type => (type.startsWith("video/") ? 100 : type.startsWith("audio
 router.post("/file",diskUpload(extensions,validSignature,MAX_MB))
 router.post("/class",diskUpload(extensions,validSignature,MAX_MB,true))
 router.post("/sign", (req, res) => {
-  const type = String(req.body?.type || "").toLowerCase();
+  const type = typeof req.body?.type==="string"?req.body.type.toLowerCase():"";
   if (!Object.hasOwn(extensions, type)) return res.status(415).json({ message: "Use JPG, PNG, WebP, GIF, MP4, WebM, MP3, WAV or OGG files." });
-  const size = Number(req.body?.size || 0);
+  const size = req.body?.size;
   if (!Number.isSafeInteger(size) || size < 1) return res.status(400).json({message:"Invalid file size."});
   if (size > MAX_MB(type) * 1024 * 1024) return res.status(413).json({ message: `File size must be below ${MAX_MB(type)} MB.` });
   const c = cloud();
@@ -73,7 +63,7 @@ router.post("/", async (req, res, next) => {
   try {
     if(useDisk)return res.status(409).json({message:"Refresh the admin page to use VPS uploads."})
     if(!cloud()&&(provider==="cloudinary"||process.env.NODE_ENV==="production"))return res.status(503).json({message:"Storage configuration missing."})
-    const type = String(req.body?.type || "").toLowerCase();
+    const type = typeof req.body?.type==="string"?req.body.type.toLowerCase():"";
     const extension = Object.hasOwn(extensions, type) ? extensions[type] : null;
     if (!extension) return res.status(415).json({ message: "Use JPG, PNG, WebP, GIF, MP4, WebM, MP3, WAV or OGG files." });
     const encoded = String(req.body?.base64 || "").replace(/^data:[^;]+;base64,/, "");
@@ -99,3 +89,4 @@ router.post("/", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 export default router;
+

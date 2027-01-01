@@ -20,6 +20,8 @@ router.put("/:id", wrap(async (req, res) => res.json(await Course.findByIdAndUpd
 const keys = ["title", "language", "description", "tags", "poster", "menuId", "access", "price", "accessDays", "publicId", "format"];
 const saveVideo = wrap(async (req, res) => {
   const data = Object.fromEntries(keys.filter(k => req.body[k] !== undefined).map(k => [k, req.body[k]]));
+  if (data.publicId!==undefined && (typeof data.publicId!=="string"||! /^(courses|pg-vps)\/[a-zA-Z0-9_-]{1,128}$/.test(data.publicId)))return res.status(400).json({message:"Choose an uploaded class video."});
+  if (data.format!==undefined&&!["mp4","webm"].includes(data.format))return res.status(400).json({message:"Choose MP4 or WebM."});
   if (data.access === "paid" && !(data.price >= 1 && data.accessDays >= 1)) return res.status(400).json({ message: "Paid classes need a price and access days." });
   if (!req.params.id && !data.publicId) return res.status(400).json({ message: "Upload the class video first." });
   res.json(req.params.id ? await Video.findByIdAndUpdate(req.params.id, data, { new: true, runValidators: true }) : await Video.create(data));
@@ -51,3 +53,4 @@ router.delete("/class-menus/:id", wrap(async (req, res) => {
 }));
 router.delete("/:id", wrap(async (req, res) => res.json(await Course.findByIdAndDelete(req.params.id))));
 export default router;
+
