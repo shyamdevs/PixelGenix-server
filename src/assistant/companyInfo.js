@@ -6,7 +6,7 @@ export default `
 About the company: PIXELGenix IT Solutions is an IT and digital-marketing company. Tagline: "Design · Develop · Deliver".
 What we do: website development (business websites, e-commerce, responsive design), digital marketing (SEO, social media marketing, PPC, content marketing, email and SMS, lead generation, branding and reputation, analytics and strategy), ready-made website templates, online courses and class videos, and projects for clients. We also list freelancers.
 Public contact email shown on the website: pixelgenixitsolutions@gmail.com
-For custom quotes, delivery time or anything not listed on the website, the customer should press "Talk to our team" in this chat.
+For custom quotes, delivery time or anything not listed on the website, the customer should press "Chat to our team" in this chat.
 Website menus: All Service, Digital Market, Templates, Courses, Videos, Blogs, Gallery, Projects, Freelancer, About US.
 
 intro: ANALYTICS & STRATEGY | Make Marketing Decisions with Data, Not Guesswork. | We connect your tracking, reports and goals into one plan, so you know what is working and where to invest next. | What clear reporting gives you | Best for | Teams unsure which channels are actually working | You get | Verified tracking, dashboards and a 90-day plan | Starts with | A free tracking audit | Reliable data | Tracking set up and verified | One view | Channels compared side by side | Next steps | A plan, not just a report
@@ -45,3 +45,4 @@ details: WHAT'S INCLUDED | What You Get with Conversion Work | Analytics and fun
 process: HOW WE WORK | Our 4-Step Conversion Process | Audit | Analytics, UX and speed review. | Hypothesis | Prioritised changes with expected impact. | Test | Controlled experiments on key pages. | Roll out | Keep winners, document learnings.
 cta: FREE WEBSITE REVIEW | Want to See What Is Holding Your Website Back? | Share your site and we will point out the biggest ((conversion opportunities)). | Get a Free Website Review
 `;
+

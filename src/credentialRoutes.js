@@ -238,27 +238,33 @@ routes.post(
         .status(429)
         .json({ message: "Too many attempts. Try again in 10 minutes." });
     const { key, reg } = req.body || {};
+    // A direct check only confirms status. A QR request must match its own key.
+    const direct = key === "";
     if (
-      typeof key !== "string" ||
-      !/^[a-f0-9]{48}$/.test(key) ||
+      (!direct && (typeof key !== "string" || !/^[a-f0-9]{48}$/.test(key))) ||
       typeof reg !== "string" ||
       !reg.trim() ||
       reg.length > 40
     )
       return res.status(400).json({
-        message: "Scan your certificate and enter a registration number.",
+        message: "Check the link and enter a registration number.",
       });
     const record = await Model.findOne({
       _id: registration(reg),
-      key,
+      ...(direct ? {} : { key }),
       active: true,
     })
-      .select([...fields, "ratings", "attachment", "photo", "-_id"].join(" "))
+      .select(
+        direct
+          ? "reg -_id"
+          : [...fields, "ratings", "attachment", "photo", "-_id"].join(" "),
+      )
       .lean();
     if (!record || record.reg !== registration(reg)) {
       return wrong(id, res);
     }
     if (!(await allowed(req, res))) return;
+    if (direct) return res.json({ verified: true, reg: record.reg });
     res.json({ record: await readDocuments(record) });
   }),
 );
