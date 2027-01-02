@@ -7,7 +7,7 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { promisify } from "node:util";
-import { isIP } from "node:net";
+import { network, canCheckLocal, checkLocalNetwork } from "./sessionNetwork.js";
 import mongoose from "mongoose";
 const derive = promisify(scrypt);
 const sha = (s) => createHash("sha256").update(s).digest("hex");
@@ -351,27 +351,7 @@ function plain(value) {
     : "";
 }
 function context(req) {
-  const ip = isIP(req.ip) ? req.ip.replace(/^::ffff:(?=\d+\.)/, "") : "";
-  const prefix =
-    process.env.VERCEL === "1"
-      ? "x-vercel-ip-"
-      : process.env.ADMIN_GEO_PROXY === "loopback" &&
-          ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
-            req.socket.remoteAddress,
-          )
-        ? "x-pg-geo-"
-        : "";
-  const read = (key) => {
-    if (!prefix) return "";
-    try {
-      return plain(decodeURIComponent(req.get(prefix + key) || ""));
-    } catch {
-      return "";
-    }
-  };
-  const location = [read("city"), read("country-region"), read("country")]
-    .filter(Boolean)
-    .join(", ");
+  const { ip, location } = network(req);
   const { model, zone, language, screenSize } = req.body?.details || {};
   return {
     ip,
@@ -571,6 +551,15 @@ export const logout = safe(async (req, res) => {
 });
 export const overview = safe(async (req, res) => {
   const { a, sid } = req[authenticated];
+  if (req.query?.localNetwork === "1") {
+    if (!canCheckLocal(req)) return reject(res,403,"Local development only.");
+    try {
+      return res.json(await checkLocalNetwork());
+    } catch {
+      return reject(res,503,"Public IP lookup unavailable. Try again later.");
+    }
+  }
+  const currentNetwork = network(req);
   const rows = await db
     .find({
       kind: "session",
@@ -592,6 +581,7 @@ export const overview = safe(async (req, res) => {
         method: row.method,
         lastSeen: row.lastSeen,
         current: row._id === sid,
+        ...(row._id === sid ? { currentNetwork, localCheck: canCheckLocal(req) } : {}),
         created: row.created,
         agent: agent || "Browser",
         expires: row.expires,
@@ -873,3 +863,4 @@ export function protect(app, express) {
   app.use("/api", requestShape);
   app.use(["/api/auth", "/api/learn/auth", "/api/learn/profile"], credentials);
 }
+

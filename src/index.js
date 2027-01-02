@@ -16,6 +16,7 @@ import publicRoutes from "./routes/publicRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import uploadRoutes from "./routes/uploadRoutes.js";
 import clickSoundRoutes from "./routes/clickSound.js";
+import teamContactRoutes from "./routes/teamContact.js";
 import designAiRoutes from "./routes/designAiRoutes.js";
 import codePageRoutes from "./routes/codePageRoutes.js";
 import { publicMessages, adminMessages } from "./routes/messageRoutes.js";
@@ -71,6 +72,7 @@ app.use("/api/learn", learnRoutes);
 app.use("/api/admin/courses", courseAdmin);
 app.set("trust proxy", process.env.VERCEL === "1" ? 1 : process.env.TRUST_PROXY === "loopback" ? "loopback" : false);
 app.use("/api", clickSoundRoutes);
+app.use("/api", teamContactRoutes);
 app.use("/api", publicMessages);
 app.use("/api", homeRoutes);
 app.use("/api", internRoutes);
@@ -101,5 +103,6 @@ if (!process.env.VERCEL) { // local / VPS: start the server like before
     .then(() => app.listen(PORT, listenHost(process.env), () => console.log(`Pixelgenix API running on ${PORT}`)))
     .catch(error => { console.error("Unable to start Pixelgenix API:", error.name); process.exit(1); });
 }
+
 
 
