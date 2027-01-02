@@ -1,3 +1,4 @@
+import { claimTemplate } from "../templateClaims.js";
 import {newOrder,verifyCheckout} from "../payments.js";
 import { Router } from "express";
 import { TemplateSub, TemplateOwn } from "../models/learning.js";
@@ -17,7 +18,7 @@ async function catalog() {
   const pages = (await readMenu()).flatMap(menu => [menu, ...(menu.items || [])]).map(page => page.pageContent).filter(c => c && (c.templates?.length || c.templatePlans?.length));
   return { templates: pages.flatMap(c => c.templates || []), menus: pages.flatMap(c => c.templateMenus || []), plans: pages.flatMap(c => c.templatePlans || []) };
 }
-const activePlan = studentId => TemplateSub.findOne({ student: studentId, paid: true, expiresAt: { $gt: new Date() } }).sort({ startsAt: -1 });
+const activePlan = studentId => TemplateSub.findOne({ student: studentId, paid: true, expiresAt: { $gt: new Date() } }).sort({ startsAt: -1, _id: -1 });
 const planInfo = async sub => sub && ({ planId: sub.planId, planName: sub.planName, expiresAt: sub.expiresAt, limit: sub.downloadLimit || 0, used: await TemplateOwn.countDocuments({ sub: String(sub._id) }) });
 
 // My plan + the templates I have taken.
@@ -61,17 +62,14 @@ router.post("/claim/:id", wrap(async (req, res) => {
   const { templates, menus } = await catalog();
   const template = templates.find(t => t.id === req.params.id);
   if (!template) return res.status(404).json({ message: "Template not found." });
-  const sub = await activePlan(req.student.sub);
-  if (!sub) return res.status(402).json({ code: "NO_PLAN", message: "Choose a plan to download templates." });
   if (!template.downloadUrl) return res.status(404).json({ message: "The source files for this template are not uploaded yet. Please contact our team." });
-  const already = await TemplateOwn.exists({ student: req.student.sub, templateId: template.id });
-  if (!already) {
-    if (sub.downloadLimit > 0 && await TemplateOwn.countDocuments({ sub: String(sub._id) }) >= sub.downloadLimit)
-      return res.status(403).json({ code: "LIMIT", message: `You have used all ${sub.downloadLimit} downloads of your ${sub.planName} plan. Buy a bigger plan or wait for it to renew.` });
-    await TemplateOwn.create({ student: req.student.sub, templateId: template.id, title: template.title, image: template.image?.url || "", menuId: template.menuId, menuLabel: menus.find(m => m.id === template.menuId)?.label || "", sub: String(sub._id) })
-      .catch(error => { if (error.code !== 11000) throw error; }); // two clicks at once: the unique index keeps one row
-  }
-  res.json({ url: template.downloadUrl, added: !already, subscription: await planInfo(sub) });
+  const { code, sub, added } = await claimTemplate(req.student.sub, {
+    templateId: template.id, title: template.title, image: template.image?.url || "",
+    menuId: template.menuId, menuLabel: menus.find(m => m.id === template.menuId)?.label || "",
+  });
+  if (code === "NO_PLAN") return res.status(402).json({ code, message: "Choose a plan to download templates." });
+  if (code === "LIMIT") return res.status(403).json({ code, message: `You have used all ${sub.downloadLimit} downloads of your ${sub.planName} plan. Buy a bigger plan or wait for it to renew.` });
+  res.json({ url: template.downloadUrl, added, subscription: await planInfo(sub) });
 }));
 
 // Download a template I already have (my plan must still be active).
@@ -84,4 +82,5 @@ router.get("/download/:id", wrap(async (req, res) => {
   res.json({ url });
 }));
 export default router;
+
 
